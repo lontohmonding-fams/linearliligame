@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Belajar Sambil Bermain - Game Anak 4 Tahun</title>
+  <link rel="stylesheet" href="src/styles/main.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Tombol Audio Global -->
+    <button id="btn-mute" class="btn-icon floating-mute" aria-label="Matikan atau nyalakan suara">🔊</button>
+
+    <!-- LAYAR 1: MULAI -->
+    <section id="screen-start" class="screen active">
+      <div class="start-card">
+        <div class="mascot-bounce">🦁🎨✨</div>
+        <h1>Ayo Bermain!</h1>
+        <p class="subtitle">Belajar huruf, gambar, dan angka</p>
+        <button id="btn-start" class="btn-big-play">▶ MULAI</button>
+      </div>
+    </section>
+
+    <!-- LAYAR 2: PILIH JENIS PERMAINAN -->
+    <section id="screen-modes" class="screen">
+      <header class="top-bar">
+        <h2>Pilih Permainan</h2>
+      </header>
+      <div id="mode-grid" class="mode-grid"></div>
+    </section>
+
+    <!-- LAYAR 3: PETA LEVEL BERJENJANG -->
+    <section id="screen-levels" class="screen">
+      <header class="top-bar">
+        <button id="btn-back-modes" class="btn-nav">⬅ Kembali</button>
+        <h2 id="level-mode-title">Pilih Level</h2>
+      </header>
+      <div id="level-grid" class="level-grid"></div>
+    </section>
+
+    <!-- LAYAR 4: BERMAIN -->
+    <section id="screen-play" class="screen">
+      <header class="top-bar play-bar">
+        <button id="btn-back-levels" class="btn-nav">⬅ Level</button>
+        <div id="play-level-badge" class="level-badge">Level 1</div>
+        <button id="btn-repeat-voice" class="btn-icon" aria-label="Ulangi suara">🗣️</button>
+      </header>
+
+      <main class="play-stage">
+        <p id="play-instruction" class="instruction-text">Ayo susun hurufnya!</p>
+        <div id="play-visual" class="visual-box"></div>
+        <div id="play-workspace" class="workspace"></div>
+        <div id="play-feedback" class="feedback-banner" aria-live="polite"></div>
+      </main>
+    </section>
+
+    <!-- POPUP LOLOS LEVEL -->
+    <div id="modal-win" class="modal hidden">
+      <div class="modal-card">
+        <div id="win-stars" class="win-stars">⭐⭐⭐</div>
+        <h2 id="win-title">Hebat Sekali!</h2>
+        <p id="win-message">Kamu berhasil lolos level ini!</p>
+        <div class="modal-actions">
+          <button id="btn-replay-level" class="btn-secondary">🔁 Ulangi</button>
+          <button id="btn-next-level" class="btn-primary">Lanjut Level ➡</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="src/data/levels.js"></script>
+  <script src="src/js/audioManager.js"></script>
+  <script src="src/js/gameEngine.js"></script>
+  <script src="src/js/main.js"></script>
+</body>
+</html>
