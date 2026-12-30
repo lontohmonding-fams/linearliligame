@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Belajar Sambil Bermain - Game Anak 4 Tahun</title>
+  <title>LinearLiliGame — Game Edukasi Cambridge AI Anak 3–5 Tahun</title>
   <link rel="stylesheet" href="src/styles/main.css" />
 </head>
 <body>
@@ -11,34 +11,77 @@
     <!-- Tombol Audio Global -->
     <button id="btn-mute" class="btn-icon floating-mute" aria-label="Matikan atau nyalakan suara">🔊</button>
 
-    <!-- LAYAR 1: MULAI -->
+    <!-- LAYAR 1: MASUK & TULIS NAMA -->
     <section id="screen-start" class="screen active">
       <div class="start-card">
         <div class="mascot-bounce">🦁🎨✨</div>
         <h1>Ayo Bermain!</h1>
-        <p class="subtitle">Belajar huruf, gambar, dan angka</p>
-        <button id="btn-start" class="btn-big-play">▶ MULAI</button>
+        <p class="subtitle">Game Edukasi Cambridge & AI untuk Usia 3–5 Tahun</p>
+
+        <div class="profile-form">
+          <label for="input-child-name" class="form-label">Siapa nama si kecil?</label>
+          <input id="input-child-name" type="text" class="text-input" placeholder="Contoh: Lili" maxlength="24" autocomplete="off" />
+
+          <label class="form-label">Usia sekarang:</label>
+          <div class="age-picker" id="age-picker">
+            <button type="button" class="age-btn" data-age="3">3 Tahun</button>
+            <button type="button" class="age-btn active" data-age="4">4 Tahun</button>
+            <button type="button" class="age-btn" data-age="5">5 Tahun</button>
+          </div>
+        </div>
+
+        <button id="btn-start-assessment" class="btn-big-play">▶ MULAI TES BERMAIN</button>
+        <button id="btn-resume-play" class="btn-secondary hidden" style="margin-top:12px; width:100%;">
+          Lanjut Bermain (<span id="saved-name-label"></span>) ➡
+        </button>
       </div>
     </section>
 
-    <!-- LAYAR 2: PILIH JENIS PERMAINAN -->
-    <section id="screen-modes" class="screen">
-      <header class="top-bar">
-        <h2>Pilih Permainan</h2>
+    <!-- LAYAR 2: ASESMEN AWAL RAMAH ANAK (PILIH GAMBAR & MENGGAMBAR) -->
+    <section id="screen-assessment" class="screen">
+      <header class="top-bar play-bar">
+        <div id="assess-progress" class="level-badge">Langkah 1 / 4</div>
+        <button id="btn-assess-voice" class="btn-icon" aria-label="Ulangi suara">🗣️</button>
       </header>
+
+      <main class="play-stage">
+        <h2 id="assess-title" class="instruction-text">Yuk kenalan sambil bermain!</h2>
+        <div id="assess-stage" class="workspace"></div>
+      </main>
+    </section>
+
+    <!-- LAYAR 3: PILIH PERMAINAN CAMBRIDGE -->
+    <section id="screen-modes" class="screen">
+      <header class="top-bar mode-header">
+        <div>
+          <h2 id="welcome-child-heading">Halo! Pilih Permainan</h2>
+          <p id="ai-mode-hint" class="mini-hint">Permainan diurutkan sesuai hasil tes awal.</p>
+        </div>
+        <button id="btn-open-parent" class="btn-nav parent-btn">📊 Laporan Orang Tua</button>
+      </header>
+
+      <div class="toolbar-row">
+        <label class="toggle-chip">
+          <input type="checkbox" id="toggle-ai-image" checked />
+          <span>✨ Gambar AI Gemini (otomatis fallback foto real)</span>
+        </label>
+      </div>
+
       <div id="mode-grid" class="mode-grid"></div>
     </section>
 
-    <!-- LAYAR 3: PETA LEVEL BERJENJANG -->
+    <!-- LAYAR 4: PETA LEVEL BERJENJANG -->
     <section id="screen-levels" class="screen">
-      <header class="top-bar">
-        <button id="btn-back-modes" class="btn-nav">⬅ Kembali</button>
+      <header class="top-bar play-bar">
+        <button id="btn-back-modes" class="btn-nav">⬅ Menu</button>
         <h2 id="level-mode-title">Pilih Level</h2>
+        <button id="btn-generate-new-levels" class="btn-ai-refresh">✨ Soal Baru AI</button>
       </header>
+      <p id="level-subnote" class="mini-hint">Selesaikan level yang terbuka untuk membuka gembok berikutnya.</p>
       <div id="level-grid" class="level-grid"></div>
     </section>
 
-    <!-- LAYAR 4: BERMAIN -->
+    <!-- LAYAR 5: ARENA BERMAIN -->
     <section id="screen-play" class="screen">
       <header class="top-bar play-bar">
         <button id="btn-back-levels" class="btn-nav">⬅ Level</button>
@@ -47,11 +90,27 @@
       </header>
 
       <main class="play-stage">
-        <p id="play-instruction" class="instruction-text">Ayo susun hurufnya!</p>
+        <p id="play-instruction" class="instruction-text">Ayo bermain!</p>
         <div id="play-visual" class="visual-box"></div>
         <div id="play-workspace" class="workspace"></div>
         <div id="play-feedback" class="feedback-banner" aria-live="polite"></div>
       </main>
+    </section>
+
+    <!-- LAYAR 6: LAPORAN AKHIR ORANG TUA -->
+    <section id="screen-parent" class="screen">
+      <header class="top-bar play-bar no-print">
+        <button id="btn-parent-back" class="btn-nav">⬅ Kembali ke Game</button>
+        <h2>Laporan Orang Tua</h2>
+        <button id="btn-print-report" class="btn-primary">🖨️ Cetak / PDF</button>
+      </header>
+
+      <div id="parent-report-content" class="report-card"></div>
+
+      <div class="report-footer-actions no-print">
+        <button id="btn-refresh-report" class="btn-primary">✨ Perbarui Analisis AI</button>
+        <button id="btn-reset-profile" class="btn-secondary">🔁 Tes Ulang / Ganti Anak</button>
+      </div>
     </section>
 
     <!-- POPUP LOLOS LEVEL -->
@@ -66,10 +125,35 @@
         </div>
       </div>
     </div>
+
+    <!-- POPUP PARENT GATE (PENGAMAN ORANG TUA) -->
+    <div id="modal-parent-gate" class="modal hidden">
+      <div class="modal-card">
+        <h2>Khusus Orang Tua 🔒</h2>
+        <p id="parent-gate-question" style="font-size:20px; font-weight:bold;">Berapa hasil 7 + 5?</p>
+        <input id="parent-gate-input" type="number" class="text-input" placeholder="Ketik jawaban..." />
+        <p id="parent-gate-error" class="feedback-banner" style="font-size:16px; min-height:22px;"></p>
+        <div class="modal-actions">
+          <button id="btn-gate-cancel" class="btn-secondary">Batal</button>
+          <button id="btn-gate-submit" class="btn-primary">Buka Laporan</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOADING AI OVERLAY -->
+    <div id="loading-overlay" class="modal hidden">
+      <div class="modal-card">
+        <div class="mascot-bounce">✨🧠🎨</div>
+        <h2 id="loading-title">AI Sedang Menyiapkan...</h2>
+        <p id="loading-subtitle">Sebentar ya, sedang merancang aktivitas seru!</p>
+      </div>
+    </div>
   </div>
 
   <script src="src/data/levels.js"></script>
   <script src="src/js/audioManager.js"></script>
+  <script src="src/js/mediaService.js"></script>
+  <script src="src/js/assessment.js"></script>
   <script src="src/js/gameEngine.js"></script>
   <script src="src/js/main.js"></script>
 </body>
