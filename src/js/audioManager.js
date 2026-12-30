@@ -33,14 +33,23 @@ window.AudioManager = (() => {
     }
   }
 
+  function playAudioSlow(url, fallbackText) {
+    const audio = new Audio(url);
+    audio.preservesPitch = true;
+    audio.webkitPreservesPitch = true;
+    audio.playbackRate = 0.9;
+    currentAudio = audio;
+    audio.play().catch(() => speakBrowserFallback(fallbackText));
+  }
+
   function speakBrowserFallback(text) {
     if (isMuted || !text || !("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
-    const cleanText = text.replace(/\.\.\./g, ", ");
+    const cleanText = text.replace(/\bAI\b/g, "A I").replace(/\.\.\./g, ", ");
     const u = new SpeechSynthesisUtterance(cleanText);
     u.lang = "id-ID";
-    u.rate = 0.8;
-    u.pitch = 1.04;
+    u.rate = 0.72;
+    u.pitch = 1.02;
     const voices = window.speechSynthesis.getVoices();
     const idVoice = voices.find((v) => v.lang.toLowerCase().includes("id"));
     if (idVoice) u.voice = idVoice;
@@ -54,9 +63,7 @@ window.AudioManager = (() => {
 
     if (audioPath) {
       try {
-        const audio = new Audio(audioPath);
-        currentAudio = audio;
-        await audio.play();
+        playAudioSlow(audioPath, text);
         return;
       } catch (e) {}
     }
@@ -65,9 +72,7 @@ window.AudioManager = (() => {
 
     if (ttsCache.has(text)) {
       if (myToken !== speechToken) return;
-      const audio = new Audio(ttsCache.get(text));
-      currentAudio = audio;
-      audio.play().catch(() => speakBrowserFallback(text));
+      playAudioSlow(ttsCache.get(text), text);
       return;
     }
 
@@ -84,9 +89,7 @@ window.AudioManager = (() => {
         const blobUrl = URL.createObjectURL(blob);
         ttsCache.set(text, blobUrl);
         if (myToken !== speechToken) return;
-        const audio = new Audio(blobUrl);
-        currentAudio = audio;
-        audio.play().catch(() => speakBrowserFallback(text));
+        playAudioSlow(blobUrl, text);
         return;
       }
     } catch (e) {}

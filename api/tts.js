@@ -7,9 +7,9 @@ module.exports = async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
   const apiKey = process.env.ELEVENLABS_API_KEY;
-  // Rapikan tanda baca supaya suara berhenti natural dan tidak belibet
   const rawText = (req.body?.text || "").toString().trim().slice(0, 260);
   const text = rawText
+    .replace(/\bAI\b/g, "A I")
     .replace(/\.\.\./g, ", ")
     .replace(/[!?]{2,}/g, ".")
     .replace(/\s+/g, " ")
@@ -32,10 +32,10 @@ module.exports = async (req, res) => {
         text,
         model_id: "eleven_multilingual_v2",
         voice_settings: {
-          stability: 0.78,
-          similarity_boost: 0.75,
-          style: 0.08,
-          speed: 0.85,
+          stability: 0.85,
+          similarity_boost: 0.72,
+          style: 0.05,
+          speed: 0.75,
           use_speaker_boost: true
         }
       })
