@@ -305,3 +305,57 @@ window.GAME_MODES = [
     ]
   }
 ];
+window.GAME_MODES.push({
+  id: "coding-mobil",
+  title: "Coding Mobil",
+  area: "Logika Coding & Arah",
+  icon: "🚗",
+  color: "#ef4444",
+  levels: [
+    {
+      level: 1,
+      gridSize: 3,
+      start: { r: 1, c: 0 },
+      goal: { r: 1, c: 2 },
+      obstacles: [],
+      instruction: "Arahkan mobil ke bendera finis!",
+      voiceText: "Ayo susun panah ke kanan, supaya mobil sampai di bendera finis."
+    },
+    {
+      level: 2,
+      gridSize: 3,
+      start: { r: 2, c: 0 },
+      goal: { r: 0, c: 2 },
+      obstacles: [{ r: 1, c: 1 }],
+      instruction: "Hindari pohon dan arahkan mobil ke finis!",
+      voiceText: "Hati-hati ada pohon di tengah. Arahkan mobil belok menuju finis ya."
+    },
+    {
+      level: 3,
+      gridSize: 4,
+      start: { r: 3, c: 0 },
+      goal: { r: 0, c: 3 },
+      obstacles: [{ r: 2, c: 0 }, { r: 1, c: 2 }],
+      instruction: "Susun jalan mobil melewati dua rintangan!",
+      voiceText: "Susun arah panah pelan-pelan, supaya mobil tidak menabrak pohon."
+    },
+    {
+      level: 4,
+      gridSize: 4,
+      start: { r: 0, c: 0 },
+      goal: { r: 3, c: 3 },
+      obstacles: [{ r: 0, c: 2 }, { r: 1, c: 1 }, { r: 2, c: 2 }],
+      instruction: "Cari jalur aman menuju garis finis!",
+      voiceText: "Hebat. Sekarang cari jalan yang aman menuju bendera finis."
+    },
+    {
+      level: 5,
+      gridSize: 5,
+      start: { r: 4, c: 0 },
+      goal: { r: 0, c: 4 },
+      obstacles: [{ r: 3, c: 0 }, { r: 3, c: 2 }, { r: 2, c: 2 }, { r: 1, c: 1 }, { r: 1, c: 3 }],
+      instruction: "Level Juara! Arahkan mobil sampai ke tujuan!",
+      voiceText: "Level terakhir. Ayo susun langkah coding mobil sampai garis finis."
+    }
+  ]
+});

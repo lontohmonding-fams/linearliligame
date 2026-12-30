@@ -67,10 +67,11 @@ window.MediaService = (() => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action, payload })
     });
+    const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
-      throw new Error("Gagal terhubung ke AI");
+      throw new Error(data.error || `Server error (${resp.status})`);
     }
-    return resp.json();
+    return data;
   }
 
   return {

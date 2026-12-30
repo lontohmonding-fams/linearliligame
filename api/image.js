@@ -16,6 +16,41 @@ async function fetchWikimediaPhoto(keyword) {
   return null;
 }
 
+async function generateGeminiImageWithFallback(apiKey, prompt) {
+  const imageModels = [
+    "gemini-2.5-flash-image",
+    "gemini-2.0-flash-exp-image-generation"
+  ];
+
+  for (const model of imageModels) {
+    try {
+      const resp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseModalities: ["TEXT", "IMAGE"] }
+          })
+        }
+      );
+      if (!resp.ok) continue;
+      const gData = await resp.json();
+      const parts = gData.candidates?.[0]?.content?.parts || [];
+      const imgPart = parts.find((p) => p.inlineData?.data);
+      if (imgPart) {
+        const mime = imgPart.inlineData.mimeType || "image/png";
+        return {
+          imageUrl: `data:${mime};base64,${imgPart.inlineData.data}`,
+          source: model
+        };
+      }
+    } catch (e) {}
+  }
+  return null;
+}
+
 module.exports = async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
@@ -26,31 +61,9 @@ module.exports = async (req, res) => {
 
   try {
     if (preferAi && apiKey) {
-      const prompt = `High quality, cheerful, child-friendly realistic photo-style illustration of ${keyword}, centered on a clean bright soft background, no text, safe for 4 year old toddler`;
-      const geminiResp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${apiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseModalities: ["IMAGE"] }
-          })
-        }
-      );
-
-      if (geminiResp.ok) {
-        const gData = await geminiResp.json();
-        const parts = gData.candidates?.[0]?.content?.parts || [];
-        const imgPart = parts.find((p) => p.inlineData?.data);
-        if (imgPart) {
-          const mime = imgPart.inlineData.mimeType || "image/png";
-          return res.status(200).json({
-            imageUrl: `data:${mime};base64,${imgPart.inlineData.data}`,
-            source: "gemini"
-          });
-        }
-      }
+      const prompt = `High quality, cheerful, child-friendly realistic photo-style illustration of ${keyword}, centered on a clean bright soft background, no text, safe for children`;
+      const aiImg = await generateGeminiImageWithFallback(apiKey, prompt);
+      if (aiImg) return res.status(200).json(aiImg);
     }
 
     const wikiUrl = await fetchWikimediaPhoto(keyword);

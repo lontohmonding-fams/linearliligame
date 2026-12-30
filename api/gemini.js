@@ -1,33 +1,100 @@
 function getAgeGuidance(age) {
   const a = Number(age) || 4;
   if (a <= 2) {
-    return "Usia 1-2 tahun (Batita): sangat sederhana, kenali hewan/buah/warna dasar, maks 2 pilihan, kata 2-3 huruf, hitung 1-3.";
+    return "Usia 1-2 tahun (Batita): sangat sederhana, hewan/buah/warna dasar, maks 2 pilihan, kata 2-3 huruf, hitung 1-3.";
   }
   if (a <= 5) {
-    return "Usia 3-5 tahun (Cambridge Early Years): kata 3-4 huruf, 2-3 pilihan, hitung 2-6, pola sederhana ABAB, emosi & habitat dasar.";
+    return "Usia 3-5 tahun (Cambridge Early Years): kata 3-4 huruf, 2-3 pilihan, hitung 2-6, pola ABAB, emosi & habitat dasar.";
   }
   if (a <= 7) {
-    return "Usia 6-7 tahun (Transisi TK-SD): kata 4-6 huruf, 3-4 pilihan, hitung 4-10, pola ABC, logika sebab-akibat sehari-hari.";
+    return "Usia 6-7 tahun (Transisi TK-SD): kata 4-6 huruf, 3-4 pilihan, hitung 4-10, pola ABC, logika sebab-akibat.";
   }
-  return "Usia 8-10 tahun (Cambridge Primary): kosakata 5-8 huruf, 4 pilihan, hitung 6-12 atau pola bertingkat, sains & empati sosial lebih kaya.";
+  return "Usia 8-10 tahun (Cambridge Primary): kata 5-8 huruf, 4 pilihan, hitung 6-12, pola bertingkat, sains & empati sosial.";
+}
+
+async function callGeminiWithFallback(apiKey, parts) {
+  const models = [
+    {
+      name: "gemini-2.5-flash",
+      generationConfig: {
+        temperature: 0.7,
+        responseMimeType: "application/json",
+        thinkingConfig: { thinkingBudget: 0 }
+      }
+    },
+    {
+      name: "gemini-2.5-flash-lite",
+      generationConfig: {
+        temperature: 0.7,
+        responseMimeType: "application/json"
+      }
+    },
+    {
+      name: "gemini-2.0-flash",
+      generationConfig: {
+        temperature: 0.7,
+        responseMimeType: "application/json"
+      }
+    },
+    {
+      name: "gemini-2.0-flash-lite",
+      generationConfig: {
+        temperature: 0.7,
+        responseMimeType: "application/json"
+      }
+    }
+  ];
+
+  let lastError = "Semua model Gemini gagal merespons";
+  for (const m of models) {
+    try {
+      const resp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${m.name}:generateContent?key=${apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: m.generationConfig
+          })
+        }
+      );
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok) {
+        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+        const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+        const parsed = JSON.parse(cleaned);
+        parsed._modelUsed = m.name;
+        return parsed;
+      }
+      lastError = `${m.name} (${resp.status}): ${data.error?.message || "gagal"}`;
+    } catch (err) {
+      lastError = `${m.name}: ${err.message}`;
+    }
+  }
+  throw new Error(lastError);
 }
 
 module.exports = async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
 
   if (req.method === "OPTIONS") return res.status(200).end();
-  if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return res.status(500).json({ error: "GEMINI_API_KEY belum diatur di Vercel" });
+  if (req.method === "GET") {
+    return res.status(200).json({ ok: true, hasGeminiKey: !!apiKey });
+  }
+  if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
+  if (!apiKey) return res.status(500).json({ error: "GEMINI_API_KEY belum terbaca di Vercel" });
 
   const teacherVoiceRule =
-    "Gaya bahasa voiceText WAJIB seperti guru yang sabar dan lembut: kalimat pendek (maksimal 12 kata), Bahasa Indonesia baku yang sederhana, jelas, tanpa singkatan, gunakan tanda koma agar dibaca perlahan.";
+    "Gaya bahasa voiceText WAJIB seperti guru yang sabar dan pelan: kalimat pendek maksimal 12 kata, Bahasa Indonesia baku sederhana, tanpa singkatan, gunakan koma agar dibaca perlahan.";
 
   try {
-    const { action, payload } = req.body || {};
+    const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
+    const { action, payload } = body;
     const parts = [];
 
     if (action === "evaluate_assessment") {
@@ -36,16 +103,16 @@ module.exports = async (req, res) => {
         text: `Kamu adalah guru anak berbasis kurikulum Cambridge (usia 1-10 tahun).
 Anak bernama "${childName}", usia ${childAge} tahun. Panduan usia: ${getAgeGuidance(childAge)}
 Jawaban asesmen bermain: ${JSON.stringify(answers)}
-${drawingBase64 ? "Terlampir gambar coretan tangan anak." : "Anak belum menggambar di kanvas."}
+${drawingBase64 ? "Terlampir gambar coretan tangan anak." : "Anak belum menggambar."}
 ${teacherVoiceRule}
 
-Kembalikan JSON VALID saja (tanpa markdown):
+Kembalikan JSON VALID saja:
 {
   "startingDifficulty": "mudah" | "sedang" | "menantang",
   "recommendedOrder": ["sambung-huruf", "tebak-gambar", "hitung-benda", "lanjutkan-pola", "memory-match", "cocokkan-habitat", "tebak-emosi"],
-  "welcomeVoice": "Sapaan lembut guru memanggil nama anak, maks 12 kata, pakai koma agar pelan",
-  "drawingNote": "Observasi positif singkat (1-2 kalimat) tentang motorik halus / gambar anak",
-  "summary": "Ringkasan singkat (2-3 kalimat) profil kesiapan belajar anak untuk orang tua"
+  "welcomeVoice": "Sapaan lembut guru memanggil nama anak, maks 12 kata",
+  "drawingNote": "Observasi positif singkat (1-2 kalimat) tentang gambar anak",
+  "summary": "Ringkasan singkat (2-3 kalimat) profil kesiapan belajar anak"
 }`
       });
 
@@ -58,38 +125,35 @@ Kembalikan JSON VALID saja (tanpa markdown):
     } else if (action === "generate_levels") {
       const { childName, childAge, modeId, difficulty, previousItems } = payload;
       const schemaByMode = {
-        "sambung-huruf": `Array 5 objek: { "level": 1..5, "word": "KATA KAPITAL", "emoji": "1 emoji", "imageQuery": "english photo keyword", "letters": ["HURUF ACAK"], "instruction": "Susun huruf menjadi kata ...", "voiceText": "Kalimat panduan guru pelan & jelas" }`,
-        "tebak-gambar": `Array 5 objek: { "level": 1..5, "targetId": "id_unik", "instruction": "Mana gambar ...?", "voiceText": "Kalimat panduan guru pelan & jelas", "options": [2-4 objek { "id": "id_unik", "label": "Nama Indonesia", "emoji": "1 emoji", "imageQuery": "english photo keyword" }] }`,
-        "hitung-benda": `Array 5 objek: { "level": 1..5, "itemName": "Nama benda", "itemEmoji": "1 emoji", "imageQuery": "english photo keyword", "count": angka sesuai usia (maks 12), "options": [3 angka termasuk count], "instruction": "Ada berapa ...?", "voiceText": "Kalimat panduan guru pelan & jelas" }`,
-        "lanjutkan-pola": `Array 5 objek: { "level": 1..5, "sequence": [4-5 objek { "id": "a", "label": "Apel", "emoji": "🍎", "imageQuery": "red apple" }], "answerId": "id jawaban", "options": [2-3 objek { "id": "...", "label": "...", "emoji": "...", "imageQuery": "..." }], "instruction": "Gambar apa selanjutnya?", "voiceText": "Kalimat panduan guru pelan & jelas" }`,
-        "memory-match": `Array 5 objek: { "level": 1..5, "pairs": [2-4 objek { "id": "id", "label": "Nama", "emoji": "1 emoji", "imageQuery": "english photo keyword" }], "instruction": "Cari pasangan gambar yang sama!", "voiceText": "Kalimat panduan guru pelan & jelas" }`,
-        "cocokkan-habitat": `Array 5 objek: { "level": 1..5, "subject": { "label": "Nama", "emoji": "1 emoji", "imageQuery": "english photo keyword" }, "targetId": "id_benar", "options": [2-3 objek { "id": "...", "label": "...", "emoji": "...", "imageQuery": "..." }], "instruction": "Pertanyaan singkat", "voiceText": "Kalimat panduan guru pelan & jelas" }`,
-        "tebak-emosi": `Array 5 objek: { "level": 1..5, "story": "Cerita pendek 1 kalimat", "targetId": "id_benar", "options": [2-4 objek { "id": "...", "label": "Nama perasaan/sikap", "emoji": "1 emoji", "imageQuery": "english photo keyword" }], "instruction": "Bagaimana perasaannya?", "voiceText": "Bacakan cerita singkat lalu tanya dengan lembut" }`
+        "sambung-huruf": `5 objek: { "level": 1..5, "word": "KATA KAPITAL", "emoji": "1 emoji", "imageQuery": "english keyword", "letters": ["HURUF ACAK"], "instruction": "Susun huruf menjadi kata ...", "voiceText": "Panduan guru pelan" }`,
+        "tebak-gambar": `5 objek: { "level": 1..5, "targetId": "id", "instruction": "Mana gambar ...?", "voiceText": "Panduan guru pelan", "options": [2-4 objek { "id": "id", "label": "Nama", "emoji": "1 emoji", "imageQuery": "english keyword" }] }`,
+        "hitung-benda": `5 objek: { "level": 1..5, "itemName": "Nama", "itemEmoji": "1 emoji", "imageQuery": "english keyword", "count": angka 2..10, "options": [3 angka termasuk count], "instruction": "Ada berapa ...?", "voiceText": "Panduan guru pelan" }`,
+        "lanjutkan-pola": `5 objek: { "level": 1..5, "sequence": [4 objek { "id": "a", "label": "Apel", "emoji": "🍎", "imageQuery": "red apple" }], "answerId": "id", "options": [2-3 objek { "id": "...", "label": "...", "emoji": "...", "imageQuery": "..." }], "instruction": "Gambar apa selanjutnya?", "voiceText": "Panduan guru pelan" }`,
+        "memory-match": `5 objek: { "level": 1..5, "pairs": [2-4 objek { "id": "id", "label": "Nama", "emoji": "1 emoji", "imageQuery": "english keyword" }], "instruction": "Cari pasangan gambar yang sama!", "voiceText": "Panduan guru pelan" }`,
+        "cocokkan-habitat": `5 objek: { "level": 1..5, "subject": { "label": "Nama", "emoji": "1 emoji", "imageQuery": "english keyword" }, "targetId": "id", "options": [2-3 objek { "id": "...", "label": "...", "emoji": "...", "imageQuery": "..." }], "instruction": "Pertanyaan singkat", "voiceText": "Panduan guru pelan" }`,
+        "tebak-emosi": `5 objek: { "level": 1..5, "story": "Cerita 1 kalimat", "targetId": "id", "options": [2-3 objek { "id": "...", "label": "Perasaan", "emoji": "1 emoji", "imageQuery": "english keyword" }], "instruction": "Bagaimana perasaannya?", "voiceText": "Panduan guru pelan" }`
       };
 
       parts.push({
-        text: `Buatkan 5 level BARU game edukasi mode "${modeId}" untuk anak bernama ${childName}, usia ${childAge} tahun, tingkat "${difficulty || "sedang"}".
-Panduan tingkat kesulitan usia: ${getAgeGuidance(childAge)}
+        text: `Buat 5 level BARU mode "${modeId}" untuk ${childName}, usia ${childAge} tahun, tingkat "${difficulty || "sedang"}".
+Panduan usia: ${getAgeGuidance(childAge)}
 ${teacherVoiceRule}
-Hindari mengulang item lama ini: ${JSON.stringify(previousItems || [])}.
-Semua teks dalam Bahasa Indonesia yang ramah anak, kecuali imageQuery dalam Bahasa Inggris 2-3 kata aman untuk anak.
-Kembalikan JSON VALID saja (tanpa markdown): { "levels": [ ... ] }
-Skema tiap item:
-${schemaByMode[modeId] || schemaByMode["tebak-gambar"]}`
+Hindari item lama: ${JSON.stringify(previousItems || [])}.
+Kembalikan JSON VALID saja: { "levels": [ ... ] }
+Skema tiap level: ${schemaByMode[modeId] || schemaByMode["tebak-gambar"]}`
       });
     } else if (action === "parent_report") {
       const { childName, childAge, assessmentSummary, stats } = payload;
       parts.push({
-        text: `Susun laporan perkembangan belajar bermain (Cambridge) untuk orang tua dari "${childName}" (usia ${childAge} tahun).
-Ringkasan asesmen awal: ${assessmentSummary || "-"}
+        text: `Susun laporan perkembangan belajar bermain untuk orang tua dari "${childName}" (usia ${childAge} tahun).
+Ringkasan asesmen: ${assessmentSummary || "-"}
 Data permainan: ${JSON.stringify(stats)}
-
-Kembalikan JSON VALID saja (tanpa markdown):
+Kembalikan JSON VALID saja:
 {
-  "overallMessage": "Ringkasan hangat 2-3 kalimat tentang perkembangan anak",
-  "strengths": ["Kekuatan 1", "Kekuatan 2", "Kekuatan 3"],
+  "overallMessage": "Ringkasan hangat 2-3 kalimat",
+  "strengths": ["Kekuatan 1", "Kekuatan 2"],
   "areasToGrow": ["Area stimulasi 1", "Area stimulasi 2"],
-  "homeActivities": ["Ide aktivitas offline seru di rumah 1", "Ide aktivitas 2", "Ide aktivitas 3"],
+  "homeActivities": ["Ide bermain offline di rumah 1", "Ide 2"],
   "disclaimer": "Catatan: Hasil ini adalah observasi belajar berbasis bermain, bukan diagnosis medis atau psikologis klinis."
 }`
       });
@@ -97,30 +161,9 @@ Kembalikan JSON VALID saja (tanpa markdown):
       return res.status(400).json({ error: "Action tidak dikenal" });
     }
 
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts }],
-          generationConfig: {
-            temperature: 0.7,
-            responseMimeType: "application/json"
-          }
-        })
-      }
-    );
-
-    const data = await response.json();
-    if (!response.ok) {
-      return res.status(response.status).json({ error: data.error?.message || "Gemini API error" });
-    }
-
-    const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-    const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
-    return res.status(200).json(JSON.parse(cleaned));
+    const parsed = await callGeminiWithFallback(apiKey, parts);
+    return res.status(200).json(parsed);
   } catch (err) {
-    return res.status(500).json({ error: err.message || "Terjadi kesalahan di server AI" });
+    return res.status(500).json({ error: err.message || "Gagal memproses AI" });
   }
 };

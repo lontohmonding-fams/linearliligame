@@ -52,6 +52,7 @@ window.GameEngine = (() => {
   }
 
   function getModeLevels(mode) {
+    if (mode.id === "coding-mobil") return mode.levels;
     const custom = loadJson(CUSTOM_LEVELS_KEY, {});
     if (Array.isArray(custom[mode.id]) && custom[mode.id].length > 0) {
       return custom[mode.id];
@@ -60,6 +61,7 @@ window.GameEngine = (() => {
   }
 
   function setCustomLevels(modeId, newLevels) {
+    if (modeId === "coding-mobil") return;
     const custom = loadJson(CUSTOM_LEVELS_KEY, {});
     custom[modeId] = newLevels;
     saveJson(CUSTOM_LEVELS_KEY, custom);
@@ -147,7 +149,7 @@ window.GameEngine = (() => {
       btn.addEventListener("click", () => {
         if (!isUnlocked) {
           window.AudioManager.playWrong();
-          window.AudioManager.playVoice("", "Selesaikan level sebelumnya dulu ya supaya gemboknya terbuka!");
+          window.AudioManager.playVoice("", "Selesaikan level sebelumnya dulu ya supaya gemboknya terbuka.");
           btn.classList.remove("shake");
           void btn.offsetWidth;
           btn.classList.add("shake");
@@ -165,9 +167,11 @@ window.GameEngine = (() => {
     window.AudioManager.playWrong();
     feedbackEl.textContent = msg;
     if (voiceHint) window.AudioManager.playVoice("", voiceHint);
-    element.classList.remove("shake");
-    void element.offsetWidth;
-    element.classList.add("shake");
+    if (element) {
+      element.classList.remove("shake");
+      void element.offsetWidth;
+      element.classList.add("shake");
+    }
   }
 
   function triggerWin(mode, levelNum, totalLevels, onWin) {
@@ -176,10 +180,196 @@ window.GameEngine = (() => {
     unlockNextLevel(mode.id, levelNum, totalLevels);
     window.AudioManager.playWin();
     setTimeout(() => {
-      window.AudioManager.playVoice("", "Hore! Hebat sekali! Kamu berhasil lolos ke level berikutnya!");
+      window.AudioManager.playVoice("", "Hore, hebat sekali. Kamu berhasil lolos ke level berikutnya.");
       onWin(levelNum, totalLevels);
       isTransitioning = false;
     }, 550);
+  }
+
+  function renderCodingMobil(mode, lvl, total, els, onWin) {
+    const size = lvl.gridSize || 3;
+    const obstacles = lvl.obstacles || [];
+    let carPos = { r: lvl.start.r, c: lvl.start.c };
+    let commands = [];
+    let isRunning = false;
+
+    const DIRS = {
+      U: { dr: -1, dc: 0, icon: "⬆️", name: "Atas" },
+      D: { dr: 1, dc: 0, icon: "⬇️", name: "Bawah" },
+      L: { dr: 0, dc: -1, icon: "⬅️", name: "Kiri" },
+      R: { dr: 0, dc: 1, icon: "➡️", name: "Kanan" }
+    };
+
+    const gridEl = document.createElement("div");
+    gridEl.className = "car-grid";
+    gridEl.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+
+    function isObstacle(r, c) {
+      return obstacles.some((o) => o.r === r && o.c === c);
+    }
+
+    function drawBoard() {
+      gridEl.innerHTML = "";
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const cell = document.createElement("div");
+          cell.className = "car-cell";
+          const isCar = carPos.r === r && carPos.c === c;
+          const isGoal = lvl.goal.r === r && lvl.goal.c === c;
+          const obs = isObstacle(r, c);
+
+          if (obs) {
+            cell.classList.add("obstacle");
+            cell.textContent = "🌳";
+          } else if (isCar && isGoal) {
+            cell.classList.add("goal");
+            cell.textContent = "🚗";
+          } else if (isCar) {
+            cell.textContent = "🚗";
+          } else if (isGoal) {
+            cell.classList.add("goal");
+            cell.textContent = "🏁";
+          }
+          gridEl.appendChild(cell);
+        }
+      }
+    }
+
+    drawBoard();
+    els.visual.appendChild(gridEl);
+
+    const queueEl = document.createElement("div");
+    queueEl.className = "code-queue";
+
+    function drawQueue(activeIdx = -1) {
+      queueEl.innerHTML = "";
+      if (commands.length === 0) {
+        queueEl.innerHTML = '<span style="color:#64748b; align-self:center;">Tekan panah untuk menyusun arah mobil</span>';
+        return;
+      }
+      commands.forEach((cmd, idx) => {
+        const chip = document.createElement("div");
+        chip.className = `code-chip ${idx === activeIdx ? "active-step" : ""}`;
+        chip.textContent = DIRS[cmd].icon;
+        queueEl.appendChild(chip);
+      });
+    }
+    drawQueue();
+
+    const arrowPad = document.createElement("div");
+    arrowPad.className = "arrow-pad";
+    ["U", "D", "L", "R"].forEach((key) => {
+      const btn = document.createElement("button");
+      btn.className = "arrow-btn";
+      btn.textContent = DIRS[key].icon;
+      btn.setAttribute("aria-label", DIRS[key].name);
+      btn.addEventListener("click", () => {
+        if (isRunning || isTransitioning || commands.length >= 14) return;
+        window.AudioManager.playClick();
+        commands.push(key);
+        drawQueue();
+      });
+      arrowPad.appendChild(btn);
+    });
+
+    const actions = document.createElement("div");
+    actions.className = "arrow-pad";
+
+    const btnUndo = document.createElement("button");
+    btnUndo.className = "btn-secondary";
+    btnUndo.textContent = "⬅ Hapus 1";
+    btnUndo.addEventListener("click", () => {
+      if (isRunning) return;
+      window.AudioManager.playClick();
+      commands.pop();
+      drawQueue();
+    });
+
+    const btnClear = document.createElement("button");
+    btnClear.className = "btn-secondary";
+    btnClear.textContent = "🔄 Ulang";
+    btnClear.addEventListener("click", () => {
+      if (isRunning) return;
+      window.AudioManager.playClick();
+      commands = [];
+      carPos = { r: lvl.start.r, c: lvl.start.c };
+      els.feedback.textContent = "";
+      drawBoard();
+      drawQueue();
+    });
+
+    const btnRun = document.createElement("button");
+    btnRun.className = "btn-primary";
+    btnRun.textContent = "▶ JALANKAN MOBIL";
+    btnRun.addEventListener("click", () => {
+      if (isRunning || isTransitioning) return;
+      if (commands.length === 0) {
+        triggerWrong(mode.id, queueEl, els.feedback, "Pilih panah arahnya dulu ya!", "Tekan tombol panah dulu, lalu jalankan mobilnya.");
+        return;
+      }
+
+      isRunning = true;
+      carPos = { r: lvl.start.r, c: lvl.start.c };
+      drawBoard();
+      els.feedback.textContent = "Mobil sedang berjalan...";
+      let stepIdx = 0;
+
+      const timer = setInterval(() => {
+        if (stepIdx >= commands.length) {
+          clearInterval(timer);
+          isRunning = false;
+          if (carPos.r === lvl.goal.r && carPos.c === lvl.goal.c) {
+            els.feedback.textContent = "Hore! Mobil sampai di finis! 🏁";
+            triggerWin(mode, lvl.level, total, onWin);
+          } else {
+            triggerWrong(mode.id, gridEl, els.feedback, "Hampir sampai! Tambah atau ubah arahnya ya!", "Hampir sampai. Ayo perbaiki arahnya lagi ya.");
+            carPos = { r: lvl.start.r, c: lvl.start.c };
+            drawBoard();
+            drawQueue();
+          }
+          return;
+        }
+
+        const dir = DIRS[commands[stepIdx]];
+        const nr = carPos.r + dir.dr;
+        const nc = carPos.c + dir.dc;
+        drawQueue(stepIdx);
+
+        if (nr < 0 || nr >= size || nc < 0 || nc >= size || isObstacle(nr, nc)) {
+          clearInterval(timer);
+          isRunning = false;
+          triggerWrong(mode.id, gridEl, els.feedback, "Ups, mobil menabrak! Ayo susun ulang arahnya!", "Ups, mobil menabrak. Ayo coba susun arahnya lagi ya.");
+          setTimeout(() => {
+            carPos = { r: lvl.start.r, c: lvl.start.c };
+            drawBoard();
+            drawQueue();
+          }, 500);
+          return;
+        }
+
+        carPos = { r: nr, c: nc };
+        window.AudioManager.playClick();
+        drawBoard();
+
+        if (carPos.r === lvl.goal.r && carPos.c === lvl.goal.c) {
+          clearInterval(timer);
+          isRunning = false;
+          els.feedback.textContent = "Hore! Mobil sampai di finis! 🏁";
+          triggerWin(mode, lvl.level, total, onWin);
+          return;
+        }
+
+        stepIdx++;
+      }, 420);
+    });
+
+    actions.appendChild(btnUndo);
+    actions.appendChild(btnClear);
+    actions.appendChild(btnRun);
+
+    els.workspace.appendChild(queueEl);
+    els.workspace.appendChild(arrowPad);
+    els.workspace.appendChild(actions);
   }
 
   function renderSambungHuruf(mode, lvl, total, els, onWin) {
@@ -223,7 +413,7 @@ window.GameEngine = (() => {
             window.AudioManager.playVoice("", expected);
           }
         } else {
-          triggerWrong(mode.id, tile, els.feedback, `Belum tepat! Cari huruf "${expected}" ya!`, `Yuk cari huruf ${expected}`);
+          triggerWrong(mode.id, tile, els.feedback, `Belum tepat! Cari huruf "${expected}" ya!`, `Ayo cari huruf ${expected}`);
         }
       });
       choicesWrap.appendChild(tile);
@@ -277,7 +467,7 @@ window.GameEngine = (() => {
           window.AudioManager.playCorrect();
           triggerWin(mode, lvl.level, total, onWin);
         } else {
-          triggerWrong(mode.id, card, els.feedback, `Itu ${opt.label}. Yuk coba pilih lagi ya!`, `Itu ${opt.label}. Ayo coba cari lagi ya!`);
+          triggerWrong(mode.id, card, els.feedback, `Itu ${opt.label}. Yuk coba pilih lagi ya!`, `Itu ${opt.label}. Ayo coba cari lagi ya.`);
         }
       });
       grid.appendChild(card);
@@ -314,7 +504,7 @@ window.GameEngine = (() => {
           window.AudioManager.playCorrect();
           triggerWin(mode, lvl.level, total, onWin);
         } else {
-          triggerWrong(mode.id, card, els.feedback, "Belum tepat, yuk hitung lagi pelan-pelan!", "Belum tepat, ayo hitung lagi pelan-pelan ya!");
+          triggerWrong(mode.id, card, els.feedback, "Belum tepat, yuk hitung lagi pelan-pelan!", "Belum tepat, ayo hitung lagi pelan-pelan ya.");
         }
       });
       grid.appendChild(card);
@@ -354,7 +544,7 @@ window.GameEngine = (() => {
           window.AudioManager.playCorrect();
           triggerWin(mode, lvl.level, total, onWin);
         } else {
-          triggerWrong(mode.id, card, els.feedback, "Coba lihat urutan gambarnya lagi ya!", "Hampir benar! Lihat urutan gambarnya lagi ya!");
+          triggerWrong(mode.id, card, els.feedback, "Coba lihat urutan gambarnya lagi ya!", "Hampir benar. Lihat urutan gambarnya lagi ya.");
         }
       });
       grid.appendChild(card);
@@ -438,7 +628,8 @@ window.GameEngine = (() => {
     els.workspace.innerHTML = "";
     els.feedback.textContent = "";
 
-    if (mode.id === "sambung-huruf") renderSambungHuruf(mode, lvl, levels.length, els, onWin);
+    if (mode.id === "coding-mobil") renderCodingMobil(mode, lvl, levels.length, els, onWin);
+    else if (mode.id === "sambung-huruf") renderSambungHuruf(mode, lvl, levels.length, els, onWin);
     else if (mode.id === "hitung-benda") renderHitungBenda(mode, lvl, levels.length, els, onWin);
     else if (mode.id === "lanjutkan-pola") renderLanjutkanPola(mode, lvl, levels.length, els, onWin);
     else if (mode.id === "memory-match") renderMemoryMatch(mode, lvl, levels.length, els, onWin);
