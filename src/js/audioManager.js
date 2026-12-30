@@ -36,10 +36,11 @@ window.AudioManager = (() => {
   function speakBrowserFallback(text) {
     if (isMuted || !text || !("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
+    const cleanText = text.replace(/\.\.\./g, ", ");
+    const u = new SpeechSynthesisUtterance(cleanText);
     u.lang = "id-ID";
-    u.rate = 0.92;
-    u.pitch = 1.12;
+    u.rate = 0.8;
+    u.pitch = 1.04;
     const voices = window.speechSynthesis.getVoices();
     const idVoice = voices.find((v) => v.lang.toLowerCase().includes("id"));
     if (idVoice) u.voice = idVoice;
@@ -62,7 +63,6 @@ window.AudioManager = (() => {
 
     if (!text) return;
 
-    // Cek cache suara ElevenLabs di memori
     if (ttsCache.has(text)) {
       if (myToken !== speechToken) return;
       const audio = new Audio(ttsCache.get(text));
@@ -71,7 +71,6 @@ window.AudioManager = (() => {
       return;
     }
 
-    // Panggil /api/tts (ElevenLabs) di Vercel
     try {
       const resp = await fetch("/api/tts", {
         method: "POST",

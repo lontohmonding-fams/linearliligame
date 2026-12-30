@@ -1,5 +1,6 @@
 document.addEventListener("DOMContentLoaded", () => {
   const PROFILE_KEY = "linearliligame_profile_v2";
+  const GENERATED_AGE_KEY = "linearliligame_gen_age_v1";
 
   const screens = {
     start: document.getElementById("screen-start"),
@@ -14,6 +15,7 @@ document.addEventListener("DOMContentLoaded", () => {
     btnMute: document.getElementById("btn-mute"),
     inputName: document.getElementById("input-child-name"),
     agePicker: document.getElementById("age-picker"),
+    ageStageLabel: document.getElementById("age-stage-label"),
     btnStartAssessment: document.getElementById("btn-start-assessment"),
     btnResumePlay: document.getElementById("btn-resume-play"),
     savedNameLabel: document.getElementById("saved-name-label"),
@@ -64,6 +66,13 @@ document.addEventListener("DOMContentLoaded", () => {
   let activeLevelIndex = 0;
   let gateAnswer = 12;
 
+  function getAgeStageText(age) {
+    if (age <= 2) return `Usia ${age} tahun • Tahap Batita / Pengenalan Dasar`;
+    if (age <= 5) return `Usia ${age} tahun • Cambridge Early Years`;
+    if (age <= 7) return `Usia ${age} tahun • Transisi TK – SD Awal`;
+    return `Usia ${age} tahun • Cambridge Primary`;
+  }
+
   function loadProfile() {
     try {
       return JSON.parse(localStorage.getItem(PROFILE_KEY)) || null;
@@ -79,7 +88,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (e) {}
   }
 
-  function showLoading(show, title = "AI Sedang Menyiapkan...", subtitle = "Sebentar ya!") {
+  function showLoading(show, title = "Bu Guru AI Sedang Menyiapkan...", subtitle = "Sebentar ya!") {
     els.loadingTitle.textContent = title;
     els.loadingSubtitle.textContent = subtitle;
     els.loadingOverlay.classList.toggle("hidden", !show);
@@ -94,6 +103,13 @@ document.addEventListener("DOMContentLoaded", () => {
     els.savedNameLabel.textContent = `${profile.name}, ${profile.age} thn`;
     els.btnResumePlay.classList.remove("hidden");
     els.inputName.value = profile.name;
+    selectedAge = Number(profile.age) || 4;
+    els.agePicker.querySelectorAll(".age-btn").forEach((b) => {
+      b.classList.toggle("active", Number(b.dataset.age) === selectedAge);
+    });
+    if (els.ageStageLabel) {
+      els.ageStageLabel.textContent = `${getAgeStageText(selectedAge)} (otomatis disesuaikan AI)`;
+    }
   }
 
   els.agePicker.querySelectorAll(".age-btn").forEach((btn) => {
@@ -102,6 +118,9 @@ document.addEventListener("DOMContentLoaded", () => {
       selectedAge = Number(btn.dataset.age);
       els.agePicker.querySelectorAll(".age-btn").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
+      if (els.ageStageLabel) {
+        els.ageStageLabel.textContent = `${getAgeStageText(selectedAge)} (otomatis disesuaikan AI)`;
+      }
     });
   });
 
@@ -124,15 +143,15 @@ document.addEventListener("DOMContentLoaded", () => {
       name,
       { progress: els.assessProgress, title: els.assessTitle, stage: els.assessStage },
       async ({ answers, drawingBase64 }) => {
-        showLoading(true, "AI Menganalisis Hasil Bermain...", `Menyusun permainan terbaik untuk ${name}`);
+        showLoading(true, "Bu Guru AI Menganalisis Hasil Bermain...", `Menyusun permainan usia ${selectedAge} tahun untuk ${name}`);
         let aiResult = {
-          startingDifficulty: selectedAge <= 3 ? "mudah" : selectedAge >= 5 ? "menantang" : "sedang",
+          startingDifficulty: selectedAge <= 3 ? "mudah" : selectedAge >= 6 ? "menantang" : "sedang",
           recommendedOrder: window.GAME_MODES.map((m) => m.id),
-          welcomeVoice: `Halo ${name}! Kamu hebat sekali! Yuk kita mulai bermain bersama!`,
+          welcomeVoice: `Halo ${name}, kamu hebat sekali. Ayo kita mulai bermain bersama ya.`,
           drawingNote: drawingBase64
             ? `${name} sudah berani mengeksplorasi coretan di layar sebagai latihan motorik halus.`
             : "Belum menggambar di kanvas pada sesi awal.",
-          summary: `${name} (usia ${selectedAge} tahun) siap belajar sambil bermain di seluruh area Cambridge Early Years.`
+          summary: `${name} (usia ${selectedAge} tahun) siap belajar sambil bermain sesuai tahapan usianya.`
         };
 
         try {
@@ -144,6 +163,12 @@ document.addEventListener("DOMContentLoaded", () => {
           });
           aiResult = { ...aiResult, ...resp };
         } catch (e) {}
+
+        // Reset cache soal lama jika usia berubah agar otomatis di-generate untuk usia baru
+        if (!profile || Number(profile.age) !== selectedAge) {
+          localStorage.removeItem(GENERATED_AGE_KEY);
+          window.GameEngine.resetProgress();
+        }
 
         saveProfile({
           name,
@@ -165,27 +190,59 @@ document.addEventListener("DOMContentLoaded", () => {
   els.btnResumePlay.addEventListener("click", () => {
     window.AudioManager.unlock();
     window.AudioManager.playClick();
-    openModes(`Selamat datang kembali, ${profile.name}! Ayo pilih permainan!`);
+    openModes(`Selamat datang kembali, ${profile.name}. Ayo pilih permainan yang kamu suka.`);
   });
 
   els.btnAssessVoice.addEventListener("click", () => window.AssessmentFlow.repeatVoice());
 
   function openModes(customVoice) {
     window.AudioManager.stopVoice();
+    const age = profile?.age || selectedAge || 4;
     els.welcomeHeading.textContent = `Halo, ${profile?.name || "Adik"}! Pilih Permainan`;
-    els.aiModeHint.textContent = `Tingkat AI: ${(profile?.difficulty || "sedang").toUpperCase()} • Permainan teratas adalah rekomendasi AI.`;
+    els.aiModeHint.textContent = `${getAgeStageText(age)} • Tingkat AI: ${(profile?.difficulty || "sedang").toUpperCase()}`;
     window.GameEngine.renderModes(els.modeGrid, profile?.recommendedOrder, (mode) => {
       activeMode = mode;
       openLevels();
     });
     showScreen("modes");
-    window.AudioManager.playVoice("", customVoice || `Ayo pilih permainan yang kamu suka, ${profile?.name || "Adik"}!`);
+    window.AudioManager.playVoice("", customVoice || `Ayo pilih permainan yang kamu suka, ${profile?.name || "Adik"}.`);
   }
 
-  function openLevels() {
+  async function openLevels() {
     if (!activeMode) return;
     window.AudioManager.stopVoice();
     els.levelModeTitle.textContent = `${activeMode.icon} ${activeMode.title}`;
+
+    const childAge = Number(profile?.age || selectedAge || 4);
+    let genMap = {};
+    try {
+      genMap = JSON.parse(localStorage.getItem(GENERATED_AGE_KEY)) || {};
+    } catch (e) {}
+
+    // Otomatis generate 5 level baru dari AI sesuai usia anak (1-10 tahun)
+    if (genMap[activeMode.id] !== childAge) {
+      showLoading(
+        true,
+        `Bu Guru AI Menyiapkan Soal Usia ${childAge} Tahun...`,
+        `Membuat 5 level ${activeMode.title} khusus untuk ${profile?.name || "Adik"}`
+      );
+      try {
+        const res = await window.MediaService.generateNewLevels({
+          childName: profile?.name || "Adik",
+          childAge,
+          modeId: activeMode.id,
+          difficulty: profile?.difficulty || "sedang",
+          previousItems: []
+        });
+        if (Array.isArray(res.levels) && res.levels.length >= 3) {
+          window.GameEngine.setCustomLevels(activeMode.id, res.levels);
+          genMap[activeMode.id] = childAge;
+          localStorage.setItem(GENERATED_AGE_KEY, JSON.stringify(genMap));
+        }
+      } catch (e) {}
+      showLoading(false);
+    }
+
     window.GameEngine.renderLevels(activeMode, els.levelGrid, (idx) => {
       activeLevelIndex = idx;
       openPlay();
@@ -196,12 +253,13 @@ document.addEventListener("DOMContentLoaded", () => {
   els.btnGenerateNewLevels.addEventListener("click", async () => {
     if (!activeMode) return;
     window.AudioManager.playClick();
-    showLoading(true, "AI Membuat 5 Level Baru...", `Menyusun tantangan baru ${activeMode.title} untuk ${profile?.name || "Adik"}`);
+    const childAge = Number(profile?.age || selectedAge || 4);
+    showLoading(true, "Bu Guru AI Membuat 5 Level Baru...", `Menyusun tantangan baru ${activeMode.title} usia ${childAge} tahun`);
     try {
       const prev = window.GameEngine.getModeLevels(activeMode).map((l) => l.word || l.targetId || l.itemName || l.answerId);
       const res = await window.MediaService.generateNewLevels({
         childName: profile?.name || "Adik",
-        childAge: profile?.age || 4,
+        childAge,
         modeId: activeMode.id,
         difficulty: profile?.difficulty || "sedang",
         previousItems: prev
@@ -209,7 +267,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (Array.isArray(res.levels) && res.levels.length >= 3) {
         window.GameEngine.setCustomLevels(activeMode.id, res.levels);
         openLevels();
-        window.AudioManager.playVoice("", "Yey! Lima level baru sudah siap dimainkan!");
+        window.AudioManager.playVoice("", "Lima level baru sudah siap. Ayo kita main lagi ya.");
       } else {
         alert("AI belum mengembalikan level lengkap. Coba tekan lagi sebentar ya.");
       }
@@ -272,14 +330,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function openParentReport() {
     showScreen("parent");
-    showLoading(true, "AI Menyusun Laporan Orang Tua...", "Menganalisis perkembangan berdasarkan Cambridge Early Years");
+    showLoading(true, "AI Menyusun Laporan Orang Tua...", "Menganalisis perkembangan berdasarkan kurikulum Cambridge");
     const stats = window.GameEngine.getStatsSummary();
     let report = {
       overallMessage: `${profile?.name || "Anak"} menunjukkan antusiasme yang baik saat belajar sambil bermain.`,
       strengths: ["Berani mencoba tantangan baru", "Merespons instruksi suara dan visual dengan baik"],
       areasToGrow: ["Terus latih konsistensi level di seluruh area Cambridge"],
       homeActivities: ["Ajak menghitung benda nyata di rumah (buah/mainan)", "Bacakan buku cerita bergambar 10 menit sebelum tidur"],
-      disclaimer: "Catatan: Hasil ini adalah observasi belajar berbasis bermain (Cambridge Early Years), bukan diagnosis medis atau psikologis klinis."
+      disclaimer: "Catatan: Hasil ini adalah observasi belajar berbasis bermain, bukan diagnosis medis atau psikologis klinis."
     };
 
     try {
@@ -304,7 +362,7 @@ document.addEventListener("DOMContentLoaded", () => {
       </div>
 
       <div class="report-section">
-        <h3>Progres Area Cambridge Early Years</h3>
+        <h3>Progres Area Kurikulum Cambridge</h3>
         <div class="report-grid">
           ${stats.map((s) => `
             <div class="stat-pill">
@@ -339,6 +397,7 @@ document.addEventListener("DOMContentLoaded", () => {
   els.btnResetProfile.addEventListener("click", () => {
     if (confirm("Ulangi asesmen awal atau ganti profil anak?")) {
       localStorage.removeItem(PROFILE_KEY);
+      localStorage.removeItem(GENERATED_AGE_KEY);
       window.GameEngine.resetProgress();
       location.reload();
     }

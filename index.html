@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>LinearLiliGame — Game Edukasi Cambridge AI Anak 3–5 Tahun</title>
+  <title>LinearLiliGame — Game Edukasi Cambridge AI Anak 1–10 Tahun</title>
   <link rel="stylesheet" href="src/styles/main.css" />
 </head>
 <body>
@@ -16,18 +16,26 @@
       <div class="start-card">
         <div class="mascot-bounce">🦁🎨✨</div>
         <h1>Ayo Bermain!</h1>
-        <p class="subtitle">Game Edukasi Cambridge & AI untuk Usia 3–5 Tahun</p>
+        <p class="subtitle">Game Edukasi Cambridge & AI untuk Usia 1–10 Tahun</p>
 
         <div class="profile-form">
           <label for="input-child-name" class="form-label">Siapa nama si kecil?</label>
           <input id="input-child-name" type="text" class="text-input" placeholder="Contoh: Lili" maxlength="24" autocomplete="off" />
 
-          <label class="form-label">Usia sekarang:</label>
-          <div class="age-picker" id="age-picker">
-            <button type="button" class="age-btn" data-age="3">3 Tahun</button>
-            <button type="button" class="age-btn active" data-age="4">4 Tahun</button>
-            <button type="button" class="age-btn" data-age="5">5 Tahun</button>
+          <label class="form-label">Pilih usia (1 – 10 tahun):</label>
+          <div class="age-picker" id="age-picker" style="grid-template-columns: repeat(5, 1fr);">
+            <button type="button" class="age-btn" data-age="1">1</button>
+            <button type="button" class="age-btn" data-age="2">2</button>
+            <button type="button" class="age-btn" data-age="3">3</button>
+            <button type="button" class="age-btn active" data-age="4">4</button>
+            <button type="button" class="age-btn" data-age="5">5</button>
+            <button type="button" class="age-btn" data-age="6">6</button>
+            <button type="button" class="age-btn" data-age="7">7</button>
+            <button type="button" class="age-btn" data-age="8">8</button>
+            <button type="button" class="age-btn" data-age="9">9</button>
+            <button type="button" class="age-btn" data-age="10">10</button>
           </div>
+          <p id="age-stage-label" class="mini-hint" style="margin-top:8px;">Usia 4 tahun • Cambridge Early Years (otomatis disesuaikan AI)</p>
         </div>
 
         <button id="btn-start-assessment" class="btn-big-play">▶ MULAI TES BERMAIN</button>
