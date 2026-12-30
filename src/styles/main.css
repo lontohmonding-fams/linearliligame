@@ -14,7 +14,7 @@ body {
 }
 
 #app {
-  max-width: 960px;
+  max-width: 980px;
   margin: 0 auto;
   min-height: 100vh;
   padding: 16px;
@@ -43,7 +43,6 @@ body {
   z-index: 60;
 }
 
-/* Tombol */
 button {
   font-family: inherit;
   border: none;
@@ -67,11 +66,17 @@ button:active {
 .btn-nav {
   background: #ffffff;
   color: #1e293b;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: bold;
-  padding: 12px 18px;
+  padding: 11px 16px;
   border-radius: 18px;
   box-shadow: 0 5px 0 #cbd5e1;
+}
+
+.header-btn-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .btn-ai-refresh {
@@ -98,7 +103,7 @@ button:active {
   padding: 32px 26px;
   border-radius: 32px;
   width: 100%;
-  max-width: 480px;
+  max-width: 500px;
   box-shadow: 0 14px 32px rgba(15, 23, 42, 0.12);
 }
 
@@ -149,15 +154,15 @@ button:active {
 
 .age-picker {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
 }
 
 .age-btn {
-  padding: 12px;
+  padding: 12px 6px;
   font-size: 18px;
   font-weight: bold;
-  border-radius: 16px;
+  border-radius: 14px;
   background: #f1f5f9;
   color: #334155;
   border: 3px solid #cbd5e1;
@@ -180,7 +185,7 @@ button:active {
   box-shadow: 0 8px 0 #15803d;
 }
 
-/* Header & Toolbar */
+/* Header & Jadwal Harian */
 .top-bar {
   width: 100%;
   display: flex;
@@ -188,28 +193,114 @@ button:active {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px;
-  margin: 8px 0 16px;
+  margin: 8px 0 14px;
   padding-right: 64px;
 }
 
 .top-bar h2 {
-  font-size: 26px;
+  font-size: 25px;
   margin: 0;
   color: #1d4ed8;
 }
 
 .mini-hint {
   margin: 4px 0 12px;
-  font-size: 16px;
+  font-size: 15px;
   color: #475569;
   text-align: center;
+}
+
+.schedule-card {
+  width: 100%;
+  background: #ffffff;
+  border-radius: 26px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+  border: 3px solid #bfdbfe;
+  box-shadow: 0 8px 22px rgba(37, 99, 235, 0.1);
+}
+
+.schedule-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.schedule-header h3 {
+  margin: 0;
+  font-size: 20px;
+  color: #1e40af;
+}
+
+.schedule-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.timer-pill {
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-weight: bold;
+  font-size: 14px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 2px solid #93c5fd;
+}
+
+.timer-pill.quota {
+  background: #f0fdf4;
+  color: #15803d;
+  border-color: #86efac;
+}
+
+.schedule-stages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.schedule-stage-btn {
+  text-align: left;
+  background: #f8fafc;
+  border: 2px solid #e2e8f0;
+  border-radius: 18px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.schedule-stage-btn:hover {
+  border-color: #3b82f6;
+  background: #eff6ff;
+}
+
+.schedule-stage-btn .stage-top {
+  font-size: 13px;
+  font-weight: bold;
+  color: #6366f1;
+}
+
+.schedule-stage-btn .stage-title {
+  font-size: 17px;
+  font-weight: bold;
+  color: #1e293b;
+}
+
+.schedule-stage-btn .stage-goal {
+  font-size: 13px;
+  color: #64748b;
 }
 
 .toolbar-row {
   width: 100%;
   display: flex;
   justify-content: center;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .toggle-chip {
@@ -238,7 +329,7 @@ button:active {
 /* Grid Menu Permainan */
 .mode-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
   gap: 16px;
   width: 100%;
 }
@@ -266,12 +357,12 @@ button:active {
 }
 
 .mode-card .mode-icon {
-  font-size: 56px;
+  font-size: 54px;
   margin-bottom: 8px;
 }
 
 .mode-card .mode-title {
-  font-size: 22px;
+  font-size: 21px;
   font-weight: bold;
   margin-bottom: 4px;
 }
@@ -294,21 +385,21 @@ button:active {
 /* Grid Peta Level */
 .level-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 14px;
   width: 100%;
 }
 
 .level-btn {
   background: #38bdf8;
   color: #ffffff;
-  border-radius: 24px;
-  padding: 22px 12px;
+  border-radius: 22px;
+  padding: 18px 10px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  font-size: 22px;
+  gap: 4px;
+  font-size: 20px;
   font-weight: bold;
   box-shadow: 0 7px 0 #0284c7;
 }
@@ -326,7 +417,14 @@ button:active {
 }
 
 .level-btn .level-emoji {
-  font-size: 36px;
+  font-size: 32px;
+}
+
+.level-more-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  margin-bottom: 24px;
 }
 
 /* Area Bermain & Foto Real */
@@ -404,7 +502,6 @@ button:active {
   padding: 6px;
 }
 
-/* Workspace & Komponen Game */
 .workspace {
   width: 100%;
   display: flex;
@@ -527,7 +624,88 @@ button:active {
   box-shadow: 0 6px 0 #16a34a;
 }
 
-/* Kanvas Menggambar (Ramah iPad, HP, PC) */
+/* Coding Mobil */
+.car-grid {
+  display: grid;
+  gap: 8px;
+  background: #e2e8f0;
+  padding: 10px;
+  border-radius: 20px;
+  width: 100%;
+  max-width: 360px;
+}
+
+.car-cell {
+  aspect-ratio: 1 / 1;
+  background: #ffffff;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  box-shadow: inset 0 -3px 0 #cbd5e1;
+}
+
+.car-cell.obstacle {
+  background: #dcfce7;
+}
+
+.car-cell.goal {
+  background: #fef08a;
+  border: 3px dashed #eab308;
+}
+
+.code-queue {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  min-height: 54px;
+  width: 100%;
+  max-width: 520px;
+  background: #ffffff;
+  padding: 10px;
+  border-radius: 18px;
+  border: 3px dashed #94a3b8;
+}
+
+.code-chip {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-size: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+}
+
+.code-chip.active-step {
+  background: #22c55e;
+  color: #ffffff;
+  transform: scale(1.12);
+}
+
+.arrow-pad {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.arrow-btn {
+  width: 68px;
+  height: 68px;
+  border-radius: 20px;
+  background: #3b82f6;
+  color: #ffffff;
+  font-size: 32px;
+  box-shadow: 0 6px 0 #1d4ed8;
+}
+
+/* Kanvas Menggambar */
 .canvas-wrapper {
   background: #ffffff;
   border-radius: 24px;
@@ -691,89 +869,8 @@ button:active {
   75% { transform: translateX(-6px); }
 }
 
-/* Mode Cetak / PDF untuk Laporan Orang Tua */
 @media print {
   body { background: #ffffff; }
   .no-print, .floating-mute { display: none !important; }
   .report-card { box-shadow: none; padding: 0; }
-}
-/* Game Coding Mobil */
-.car-grid {
-  display: grid;
-  gap: 8px;
-  background: #e2e8f0;
-  padding: 10px;
-  border-radius: 20px;
-  width: 100%;
-  max-width: 360px;
-}
-
-.car-cell {
-  aspect-ratio: 1 / 1;
-  background: #ffffff;
-  border-radius: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 34px;
-  box-shadow: inset 0 -3px 0 #cbd5e1;
-}
-
-.car-cell.obstacle {
-  background: #dcfce7;
-}
-
-.car-cell.goal {
-  background: #fef08a;
-  border: 3px dashed #eab308;
-}
-
-.code-queue {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  min-height: 54px;
-  width: 100%;
-  max-width: 520px;
-  background: #ffffff;
-  padding: 10px;
-  border-radius: 18px;
-  border: 3px dashed #94a3b8;
-}
-
-.code-chip {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: #dbeafe;
-  color: #1d4ed8;
-  font-size: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: bold;
-}
-
-.code-chip.active-step {
-  background: #22c55e;
-  color: #ffffff;
-  transform: scale(1.12);
-}
-
-.arrow-pad {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-}
-
-.arrow-btn {
-  width: 68px;
-  height: 68px;
-  border-radius: 20px;
-  background: #3b82f6;
-  color: #ffffff;
-  font-size: 32px;
-  box-shadow: 0 6px 0 #1d4ed8;
 }

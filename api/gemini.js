@@ -1,15 +1,15 @@
 function getAgeGuidance(age) {
   const a = Number(age) || 4;
   if (a <= 2) {
-    return "Usia 1-2 tahun (Batita): sangat sederhana, hewan/buah/warna dasar, maks 2 pilihan, kata 2-3 huruf, hitung 1-3.";
+    return "Usia 1-2 tahun (Batita): sangat sederhana, hewan/buah/warna dasar, maks 2 pilihan, kata 2-3 huruf, hitung 1-3. Waktu main ideal 10 menit/hari (2 tahap), target total 15-20 level.";
   }
   if (a <= 5) {
-    return "Usia 3-5 tahun (Cambridge Early Years): kata 3-4 huruf, 2-3 pilihan, hitung 2-6, pola ABAB, emosi & habitat dasar.";
+    return "Usia 3-5 tahun (Cambridge Early Years): kata 3-4 huruf, 2-3 pilihan, hitung 2-6, pola ABAB, emosi & habitat dasar. Waktu main ideal 15 menit/hari (3 tahap), target total 25-40 level.";
   }
   if (a <= 7) {
-    return "Usia 6-7 tahun (Transisi TK-SD): kata 4-6 huruf, 3-4 pilihan, hitung 4-10, pola ABC, logika sebab-akibat.";
+    return "Usia 6-7 tahun (Transisi TK-SD): kata 4-6 huruf, 3-4 pilihan, hitung 4-10, pola ABC, logika sebab-akibat. Waktu main ideal 20 menit/hari (3-4 tahap), target total 45-70 level.";
   }
-  return "Usia 8-10 tahun (Cambridge Primary): kata 5-8 huruf, 4 pilihan, hitung 6-12, pola bertingkat, sains & empati sosial.";
+  return "Usia 8-10 tahun (Cambridge Primary): kata 5-8 huruf, 4 pilihan, hitung 6-12, pola bertingkat, sains & empati sosial. Waktu main ideal 25-30 menit/hari (4 tahap), target total 60-100 level.";
 }
 
 async function callGeminiWithFallback(apiKey, parts) {
@@ -101,15 +101,29 @@ module.exports = async (req, res) => {
       const { childName, childAge, answers, drawingBase64 } = payload;
       parts.push({
         text: `Kamu adalah guru anak berbasis kurikulum Cambridge (usia 1-10 tahun).
-Anak bernama "${childName}", usia ${childAge} tahun. Panduan usia: ${getAgeGuidance(childAge)}
+Anak bernama "${childName}", usia ${childAge} tahun.
+Panduan usia: ${getAgeGuidance(childAge)}
 Jawaban asesmen bermain: ${JSON.stringify(answers)}
 ${drawingBase64 ? "Terlampir gambar coretan tangan anak." : "Anak belum menggambar."}
 ${teacherVoiceRule}
 
-Kembalikan JSON VALID saja:
+Mode game yang tersedia:
+["sambung-huruf", "coding-mobil", "tebak-gambar", "hitung-benda", "lanjutkan-pola", "memory-match", "cocokkan-habitat", "tebak-emosi"]
+
+Tugasmu: Kembalikan JSON VALID saja dengan jadwal harian sehat dan target total level sesuai kebutuhan (antara 15 sampai maksimal 100, kelipatan 5, tidak harus 100):
 {
   "startingDifficulty": "mudah" | "sedang" | "menantang",
-  "recommendedOrder": ["sambung-huruf", "tebak-gambar", "hitung-benda", "lanjutkan-pola", "memory-match", "cocokkan-habitat", "tebak-emosi"],
+  "recommendedOrder": ["urutkan 8 mode id di atas dari yang paling dibutuhkan"],
+  "recommendedTotalLevels": 30,
+  "dailySchedule": {
+    "totalMinutes": 15,
+    "dailyLevelTarget": 3,
+    "stages": [
+      { "stage": 1, "modeId": "sambung-huruf", "title": "Sambung Huruf", "minutes": 5, "goal": "Melatih bunyi huruf dan kosakata" },
+      { "stage": 2, "modeId": "coding-mobil", "title": "Coding Mobil", "minutes": 5, "goal": "Melatih logika arah" },
+      { "stage": 3, "modeId": "hitung-benda", "title": "Hitung Benda", "minutes": 5, "goal": "Melatih berhitung" }
+    ]
+  },
   "welcomeVoice": "Sapaan lembut guru memanggil nama anak, maks 12 kata",
   "drawingNote": "Observasi positif singkat (1-2 kalimat) tentang gambar anak",
   "summary": "Ringkasan singkat (2-3 kalimat) profil kesiapan belajar anak"
@@ -123,30 +137,35 @@ Kembalikan JSON VALID saja:
         }
       }
     } else if (action === "generate_levels") {
-      const { childName, childAge, modeId, difficulty, previousItems } = payload;
+      const { childName, childAge, modeId, difficulty, previousItems, startLevel } = payload;
+      const startNum = Math.max(1, Math.min(96, Number(startLevel) || 1));
+      const endNum = startNum + 4;
+
       const schemaByMode = {
-        "sambung-huruf": `5 objek: { "level": 1..5, "word": "KATA KAPITAL", "emoji": "1 emoji", "imageQuery": "english keyword", "letters": ["HURUF ACAK"], "instruction": "Susun huruf menjadi kata ...", "voiceText": "Panduan guru pelan" }`,
-        "tebak-gambar": `5 objek: { "level": 1..5, "targetId": "id", "instruction": "Mana gambar ...?", "voiceText": "Panduan guru pelan", "options": [2-4 objek { "id": "id", "label": "Nama", "emoji": "1 emoji", "imageQuery": "english keyword" }] }`,
-        "hitung-benda": `5 objek: { "level": 1..5, "itemName": "Nama", "itemEmoji": "1 emoji", "imageQuery": "english keyword", "count": angka 2..10, "options": [3 angka termasuk count], "instruction": "Ada berapa ...?", "voiceText": "Panduan guru pelan" }`,
-        "lanjutkan-pola": `5 objek: { "level": 1..5, "sequence": [4 objek { "id": "a", "label": "Apel", "emoji": "🍎", "imageQuery": "red apple" }], "answerId": "id", "options": [2-3 objek { "id": "...", "label": "...", "emoji": "...", "imageQuery": "..." }], "instruction": "Gambar apa selanjutnya?", "voiceText": "Panduan guru pelan" }`,
-        "memory-match": `5 objek: { "level": 1..5, "pairs": [2-4 objek { "id": "id", "label": "Nama", "emoji": "1 emoji", "imageQuery": "english keyword" }], "instruction": "Cari pasangan gambar yang sama!", "voiceText": "Panduan guru pelan" }`,
-        "cocokkan-habitat": `5 objek: { "level": 1..5, "subject": { "label": "Nama", "emoji": "1 emoji", "imageQuery": "english keyword" }, "targetId": "id", "options": [2-3 objek { "id": "...", "label": "...", "emoji": "...", "imageQuery": "..." }], "instruction": "Pertanyaan singkat", "voiceText": "Panduan guru pelan" }`,
-        "tebak-emosi": `5 objek: { "level": 1..5, "story": "Cerita 1 kalimat", "targetId": "id", "options": [2-3 objek { "id": "...", "label": "Perasaan", "emoji": "1 emoji", "imageQuery": "english keyword" }], "instruction": "Bagaimana perasaannya?", "voiceText": "Panduan guru pelan" }`
+        "sambung-huruf": `5 objek berurutan level ${startNum} sampai ${endNum}: { "level": angka, "word": "KATA KAPITAL", "emoji": "1 emoji", "imageQuery": "english keyword", "letters": ["HURUF ACAK"], "instruction": "Susun huruf menjadi kata ...", "voiceText": "Panduan guru pelan" }`,
+        "tebak-gambar": `5 objek berurutan level ${startNum} sampai ${endNum}: { "level": angka, "targetId": "id", "instruction": "Mana gambar ...?", "voiceText": "Panduan guru pelan", "options": [2-4 objek { "id": "id", "label": "Nama", "emoji": "1 emoji", "imageQuery": "english keyword" }] }`,
+        "hitung-benda": `5 objek berurutan level ${startNum} sampai ${endNum}: { "level": angka, "itemName": "Nama", "itemEmoji": "1 emoji", "imageQuery": "english keyword", "count": angka 2..12, "options": [3 angka termasuk count], "instruction": "Ada berapa ...?", "voiceText": "Panduan guru pelan" }`,
+        "lanjutkan-pola": `5 objek berurutan level ${startNum} sampai ${endNum}: { "level": angka, "sequence": [4 objek { "id": "a", "label": "Apel", "emoji": "🍎", "imageQuery": "red apple" }], "answerId": "id", "options": [2-3 objek { "id": "...", "label": "...", "emoji": "...", "imageQuery": "..." }], "instruction": "Gambar apa selanjutnya?", "voiceText": "Panduan guru pelan" }`,
+        "memory-match": `5 objek berurutan level ${startNum} sampai ${endNum}: { "level": angka, "pairs": [2-4 objek { "id": "id", "label": "Nama", "emoji": "1 emoji", "imageQuery": "english keyword" }], "instruction": "Cari pasangan gambar yang sama!", "voiceText": "Panduan guru pelan" }`,
+        "cocokkan-habitat": `5 objek berurutan level ${startNum} sampai ${endNum}: { "level": angka, "subject": { "label": "Nama", "emoji": "1 emoji", "imageQuery": "english keyword" }, "targetId": "id", "options": [2-3 objek { "id": "...", "label": "...", "emoji": "...", "imageQuery": "..." }], "instruction": "Pertanyaan singkat", "voiceText": "Panduan guru pelan" }`,
+        "tebak-emosi": `5 objek berurutan level ${startNum} sampai ${endNum}: { "level": angka, "story": "Cerita 1 kalimat", "targetId": "id", "options": [2-3 objek { "id": "...", "label": "Perasaan", "emoji": "1 emoji", "imageQuery": "english keyword" }], "instruction": "Bagaimana perasaannya?", "voiceText": "Panduan guru pelan" }`
       };
 
       parts.push({
-        text: `Buat 5 level BARU mode "${modeId}" untuk ${childName}, usia ${childAge} tahun, tingkat "${difficulty || "sedang"}".
+        text: `Buat 5 level BARU (level ${startNum} sampai ${endNum}) mode "${modeId}" untuk ${childName}, usia ${childAge} tahun, tingkat "${difficulty || "sedang"}".
+Semakin besar nomor level, tantangannya sedikit lebih menantang namun tetap ramah untuk usia ${childAge} tahun.
 Panduan usia: ${getAgeGuidance(childAge)}
 ${teacherVoiceRule}
-Hindari item lama: ${JSON.stringify(previousItems || [])}.
+Hindari mengulang item lama: ${JSON.stringify((previousItems || []).slice(-15))}.
 Kembalikan JSON VALID saja: { "levels": [ ... ] }
 Skema tiap level: ${schemaByMode[modeId] || schemaByMode["tebak-gambar"]}`
       });
     } else if (action === "parent_report") {
-      const { childName, childAge, assessmentSummary, stats } = payload;
+      const { childName, childAge, assessmentSummary, stats, dailySchedule } = payload;
       parts.push({
         text: `Susun laporan perkembangan belajar bermain untuk orang tua dari "${childName}" (usia ${childAge} tahun).
 Ringkasan asesmen: ${assessmentSummary || "-"}
+Jadwal harian yang dipakai: ${JSON.stringify(dailySchedule || {})}
 Data permainan: ${JSON.stringify(stats)}
 Kembalikan JSON VALID saja:
 {

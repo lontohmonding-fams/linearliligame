@@ -45,10 +45,10 @@
       </div>
     </section>
 
-    <!-- LAYAR 2: ASESMEN AWAL RAMAH ANAK (PILIH GAMBAR & MENGGAMBAR) -->
+    <!-- LAYAR 2: ASESMEN AWAL RAMAH ANAK -->
     <section id="screen-assessment" class="screen">
       <header class="top-bar play-bar">
-        <div id="assess-progress" class="level-badge">Langkah 1 / 4</div>
+        <div id="assess-progress" class="level-badge">Tes Bermain 1 / 4</div>
         <button id="btn-assess-voice" class="btn-icon" aria-label="Ulangi suara">🗣️</button>
       </header>
 
@@ -58,15 +58,33 @@
       </main>
     </section>
 
-    <!-- LAYAR 3: PILIH PERMAINAN CAMBRIDGE -->
+    <!-- LAYAR 3: JADWAL HARIAN & PILIH PERMAINAN -->
     <section id="screen-modes" class="screen">
       <header class="top-bar mode-header">
         <div>
           <h2 id="welcome-child-heading">Halo! Pilih Permainan</h2>
-          <p id="ai-mode-hint" class="mini-hint">Permainan diurutkan sesuai hasil tes awal.</p>
+          <p id="ai-mode-hint" class="mini-hint" style="text-align:left;">Jadwal dan level disesuaikan hasil tes awal.</p>
         </div>
-        <button id="btn-open-parent" class="btn-nav parent-btn">📊 Laporan Orang Tua</button>
+        <div class="header-btn-group">
+          <button id="btn-redo-assessment" class="btn-nav">🔄 Ubah Tes</button>
+          <button id="btn-open-parent" class="btn-nav parent-btn">📊 Laporan Orang Tua</button>
+        </div>
       </header>
+
+      <!-- KARTU JADWAL HARIAN AI -->
+      <div id="daily-schedule-card" class="schedule-card">
+        <div class="schedule-header">
+          <div>
+            <h3>📅 Jadwal Belajar Hari Ini</h3>
+            <p id="schedule-summary-text" class="mini-hint" style="text-align:left; margin:2px 0 0;">Menyiapkan jadwal harian...</p>
+          </div>
+          <div class="schedule-badges">
+            <span id="daily-timer-badge" class="timer-pill">⏱️ 00:00</span>
+            <span id="daily-quota-badge" class="timer-pill quota">🎯 Hari ini: 0 / 3 Level</span>
+          </div>
+        </div>
+        <div id="schedule-stages-list" class="schedule-stages"></div>
+      </div>
 
       <div class="toolbar-row">
         <label class="toggle-chip">
@@ -78,15 +96,20 @@
       <div id="mode-grid" class="mode-grid"></div>
     </section>
 
-    <!-- LAYAR 4: PETA LEVEL BERJENJANG -->
+    <!-- LAYAR 4: PETA LEVEL BERJENJANG (HINGGA MAKS 100 LEVEL) -->
     <section id="screen-levels" class="screen">
       <header class="top-bar play-bar">
         <button id="btn-back-modes" class="btn-nav">⬅ Menu</button>
         <h2 id="level-mode-title">Pilih Level</h2>
-        <button id="btn-generate-new-levels" class="btn-ai-refresh">✨ Soal Baru AI</button>
+        <button id="btn-generate-new-levels" class="btn-ai-refresh">✨ Buat Soal Baru</button>
       </header>
-      <p id="level-subnote" class="mini-hint">Selesaikan level yang terbuka untuk membuka gembok berikutnya.</p>
+      <p id="level-plan-info" class="mini-hint">Target rencana AI: 30 Level (dibagi per hari & babak 5 level).</p>
       <div id="level-grid" class="level-grid"></div>
+      <div class="level-more-wrap">
+        <button id="btn-unlock-more-levels" class="btn-ai-refresh hidden" style="margin-top:18px; padding:14px 24px;">
+          ✨ Tambah 5 Level Berikutnya (AI)
+        </button>
+      </div>
     </section>
 
     <!-- LAYAR 5: ARENA BERMAIN -->
@@ -134,7 +157,7 @@
       </div>
     </div>
 
-    <!-- POPUP PARENT GATE (PENGAMAN ORANG TUA) -->
+    <!-- POPUP PARENT GATE -->
     <div id="modal-parent-gate" class="modal hidden">
       <div class="modal-card">
         <h2>Khusus Orang Tua 🔒</h2>
@@ -152,7 +175,7 @@
     <div id="loading-overlay" class="modal hidden">
       <div class="modal-card">
         <div class="mascot-bounce">✨🧠🎨</div>
-        <h2 id="loading-title">AI Sedang Menyiapkan...</h2>
+        <h2 id="loading-title">Bu Guru AI Sedang Menyiapkan...</h2>
         <p id="loading-subtitle">Sebentar ya, sedang merancang aktivitas seru!</p>
       </div>
     </div>

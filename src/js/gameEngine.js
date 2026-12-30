@@ -1,9 +1,16 @@
 window.GameEngine = (() => {
-  const PROGRESS_KEY = "linearliligame_progress_v2";
-  const CUSTOM_LEVELS_KEY = "linearliligame_ai_levels_v2";
+  const PROGRESS_KEY = "linearliligame_progress_v3";
+  const CUSTOM_LEVELS_KEY = "linearliligame_ai_levels_v3";
+  const DAILY_KEY = "linearliligame_daily_v3";
+  const MAX_LEVELS = 100;
 
   let currentLevelData = null;
   let isTransitioning = false;
+
+  function todayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
 
   function loadJson(key, fallback) {
     try {
@@ -18,6 +25,31 @@ window.GameEngine = (() => {
     try {
       localStorage.setItem(key, JSON.stringify(data));
     } catch (e) {}
+  }
+
+  function getDailyStats() {
+    const d = loadJson(DAILY_KEY, {});
+    const today = todayStr();
+    if (d.date !== today) {
+      const fresh = { date: today, levelsDone: 0, secondsPlayed: 0 };
+      saveJson(DAILY_KEY, fresh);
+      return fresh;
+    }
+    return d;
+  }
+
+  function incrementDailyLevels() {
+    const d = getDailyStats();
+    d.levelsDone = (d.levelsDone || 0) + 1;
+    saveJson(DAILY_KEY, d);
+    return d;
+  }
+
+  function addDailySeconds(sec = 1) {
+    const d = getDailyStats();
+    d.secondsPlayed = (d.secondsPlayed || 0) + sec;
+    saveJson(DAILY_KEY, d);
+    return d;
   }
 
   function getProgress() {
@@ -41,18 +73,18 @@ window.GameEngine = (() => {
     saveJson(PROGRESS_KEY, p);
   }
 
-  function unlockNextLevel(modeId, currentLevel, totalLevels) {
+  function unlockNextLevel(modeId, currentLevel, maxCap) {
     const p = getProgress();
     const s = p[modeId] || { unlocked: 1, completed: 0, mistakes: 0, replays: 0 };
-    const nextLevel = Math.min(currentLevel + 1, totalLevels + 1);
+    const nextLevel = Math.min(currentLevel + 1, Math.min(maxCap, MAX_LEVELS) + 1);
     if (nextLevel > s.unlocked) s.unlocked = nextLevel;
     s.completed = Math.max(s.completed, currentLevel);
     p[modeId] = s;
     saveJson(PROGRESS_KEY, p);
+    incrementDailyLevels();
   }
 
   function getModeLevels(mode) {
-    if (mode.id === "coding-mobil") return mode.levels;
     const custom = loadJson(CUSTOM_LEVELS_KEY, {});
     if (Array.isArray(custom[mode.id]) && custom[mode.id].length > 0) {
       return custom[mode.id];
@@ -61,9 +93,9 @@ window.GameEngine = (() => {
   }
 
   function setCustomLevels(modeId, newLevels) {
-    if (modeId === "coding-mobil") return;
     const custom = loadJson(CUSTOM_LEVELS_KEY, {});
-    custom[modeId] = newLevels;
+    const normalized = newLevels.slice(0, MAX_LEVELS).map((lvl, idx) => ({ ...lvl, level: idx + 1 }));
+    custom[modeId] = normalized;
     saveJson(CUSTOM_LEVELS_KEY, custom);
 
     const p = getProgress();
@@ -72,6 +104,66 @@ window.GameEngine = (() => {
     s.replays = (s.replays || 0) + 1;
     p[modeId] = s;
     saveJson(PROGRESS_KEY, p);
+  }
+
+  function appendCustomLevels(mode, extraLevels) {
+    const existing = getModeLevels(mode);
+    const startNum = existing.length + 1;
+    const normalized = extraLevels.map((lvl, idx) => ({ ...lvl, level: startNum + idx }));
+    const merged = [...existing, ...normalized].slice(0, MAX_LEVELS);
+    const custom = loadJson(CUSTOM_LEVELS_KEY, {});
+    custom[mode.id] = merged;
+    saveJson(CUSTOM_LEVELS_KEY, custom);
+    return merged;
+  }
+
+  // Generator labirin Coding Mobil yang 100% pasti bisa diselesaikan (hingga 100 level)
+  function generateCarBatch(startLevel, count = 5) {
+    const batch = [];
+    for (let i = 0; i < count; i++) {
+      const lvlNum = startLevel + i;
+      if (lvlNum > MAX_LEVELS) break;
+      const size = lvlNum <= 5 ? 3 : lvlNum <= 20 ? 4 : 5;
+      const start = { r: size - 1, c: 0 };
+      const goal = { r: 0, c: size - 1 };
+
+      // Buat 1 jalur aman acak dari start ke goal
+      const safeSet = new Set([`${start.r},${start.c}`, `${goal.r},${goal.c}`]);
+      let r = start.r;
+      let c = start.c;
+      while (r > goal.r || c < goal.c) {
+        if (r > goal.r && c < goal.c) {
+          if (Math.random() < 0.5) r--;
+          else c++;
+        } else if (r > goal.r) {
+          r--;
+        } else {
+          c++;
+        }
+        safeSet.add(`${r},${c}`);
+      }
+
+      const obstacles = [];
+      const maxObs = Math.min(Math.floor(size * size * 0.35), 2 + Math.floor(lvlNum / 3));
+      for (let rr = 0; rr < size; rr++) {
+        for (let cc = 0; cc < size; cc++) {
+          if (!safeSet.has(`${rr},${cc}`) && obstacles.length < maxObs && Math.random() < 0.55) {
+            obstacles.push({ r: rr, c: cc });
+          }
+        }
+      }
+
+      batch.push({
+        level: lvlNum,
+        gridSize: size,
+        start,
+        goal,
+        obstacles,
+        instruction: `Level ${lvlNum}: Arahkan mobil melewati rintangan ke finis!`,
+        voiceText: `Level ${lvlNum}. Ayo susun panah dengan hati-hati supaya mobil sampai finis.`
+      });
+    }
+    return batch;
   }
 
   function resetProgress() {
@@ -85,7 +177,7 @@ window.GameEngine = (() => {
       return {
         mode: m.title,
         area: m.area,
-        levelTercapai: Math.min(s.unlocked, m.levels.length),
+        levelTercapai: s.unlocked,
         levelSelesai: s.completed,
         percobaanSalah: s.mistakes,
         jumlahUlangAi: s.replays || 0
@@ -93,7 +185,7 @@ window.GameEngine = (() => {
     });
   }
 
-  function renderModes(container, recommendedOrder, onSelectMode) {
+  function renderModes(container, recommendedOrder, targetTotalLevels, onSelectMode) {
     container.innerHTML = "";
     const order = Array.isArray(recommendedOrder) && recommendedOrder.length
       ? recommendedOrder
@@ -105,10 +197,11 @@ window.GameEngine = (() => {
       return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
     });
 
+    const planTotal = Math.min(MAX_LEVELS, Math.max(5, Number(targetTotalLevels) || 30));
+
     sortedModes.forEach((mode, idx) => {
       const stat = getModeStat(mode.id);
-      const total = getModeLevels(mode).length;
-      const done = Math.min(stat.unlocked - 1, total);
+      const done = Math.min(stat.unlocked - 1, planTotal);
 
       const card = document.createElement("button");
       card.className = "mode-card";
@@ -118,7 +211,7 @@ window.GameEngine = (() => {
         <div class="mode-icon">${mode.icon}</div>
         <div class="mode-title" style="color:${mode.color}">${mode.title}</div>
         <div class="mode-area">${mode.area}</div>
-        <div class="mode-progress">Lolos: ${done} / ${total} Level</div>
+        <div class="mode-progress">Lolos: ${done} / ${planTotal} Level</div>
       `;
       card.addEventListener("click", () => {
         window.AudioManager.playClick();
@@ -174,19 +267,19 @@ window.GameEngine = (() => {
     }
   }
 
-  function triggerWin(mode, levelNum, totalLevels, onWin) {
+  function triggerWin(mode, levelNum, maxCap, onWin) {
     if (isTransitioning) return;
     isTransitioning = true;
-    unlockNextLevel(mode.id, levelNum, totalLevels);
+    unlockNextLevel(mode.id, levelNum, maxCap);
     window.AudioManager.playWin();
     setTimeout(() => {
       window.AudioManager.playVoice("", "Hore, hebat sekali. Kamu berhasil lolos ke level berikutnya.");
-      onWin(levelNum, totalLevels);
+      onWin(levelNum);
       isTransitioning = false;
     }, 550);
   }
 
-  function renderCodingMobil(mode, lvl, total, els, onWin) {
+  function renderCodingMobil(mode, lvl, maxCap, els, onWin) {
     const size = lvl.gridSize || 3;
     const obstacles = lvl.obstacles || [];
     let carPos = { r: lvl.start.r, c: lvl.start.c };
@@ -264,7 +357,7 @@ window.GameEngine = (() => {
       btn.textContent = DIRS[key].icon;
       btn.setAttribute("aria-label", DIRS[key].name);
       btn.addEventListener("click", () => {
-        if (isRunning || isTransitioning || commands.length >= 14) return;
+        if (isRunning || isTransitioning || commands.length >= 16) return;
         window.AudioManager.playClick();
         commands.push(key);
         drawQueue();
@@ -320,7 +413,7 @@ window.GameEngine = (() => {
           isRunning = false;
           if (carPos.r === lvl.goal.r && carPos.c === lvl.goal.c) {
             els.feedback.textContent = "Hore! Mobil sampai di finis! 🏁";
-            triggerWin(mode, lvl.level, total, onWin);
+            triggerWin(mode, lvl.level, maxCap, onWin);
           } else {
             triggerWrong(mode.id, gridEl, els.feedback, "Hampir sampai! Tambah atau ubah arahnya ya!", "Hampir sampai. Ayo perbaiki arahnya lagi ya.");
             carPos = { r: lvl.start.r, c: lvl.start.c };
@@ -355,7 +448,7 @@ window.GameEngine = (() => {
           clearInterval(timer);
           isRunning = false;
           els.feedback.textContent = "Hore! Mobil sampai di finis! 🏁";
-          triggerWin(mode, lvl.level, total, onWin);
+          triggerWin(mode, lvl.level, maxCap, onWin);
           return;
         }
 
@@ -366,13 +459,12 @@ window.GameEngine = (() => {
     actions.appendChild(btnUndo);
     actions.appendChild(btnClear);
     actions.appendChild(btnRun);
-
     els.workspace.appendChild(queueEl);
     els.workspace.appendChild(arrowPad);
     els.workspace.appendChild(actions);
   }
 
-  function renderSambungHuruf(mode, lvl, total, els, onWin) {
+  function renderSambungHuruf(mode, lvl, maxCap, els, onWin) {
     els.visual.appendChild(window.MediaService.createPhotoElement(lvl));
     const word = (lvl.word || "API").toUpperCase();
     const slotsWrap = document.createElement("div");
@@ -408,7 +500,7 @@ window.GameEngine = (() => {
           idx++;
           if (idx === word.length) {
             els.feedback.textContent = `Benar! ${word}! 🎉`;
-            triggerWin(mode, lvl.level, total, onWin);
+            triggerWin(mode, lvl.level, maxCap, onWin);
           } else {
             window.AudioManager.playVoice("", expected);
           }
@@ -423,7 +515,7 @@ window.GameEngine = (() => {
     els.workspace.appendChild(choicesWrap);
   }
 
-  function renderChoiceMode(mode, lvl, total, els, onWin) {
+  function renderChoiceMode(mode, lvl, maxCap, els, onWin) {
     if (mode.id === "cocokkan-habitat" && lvl.subject) {
       els.visual.appendChild(window.MediaService.createPhotoElement(lvl.subject));
       const subLabel = document.createElement("div");
@@ -465,7 +557,7 @@ window.GameEngine = (() => {
           card.style.background = "#dcfce7";
           els.feedback.textContent = `Benar! ${opt.label}! 🎉`;
           window.AudioManager.playCorrect();
-          triggerWin(mode, lvl.level, total, onWin);
+          triggerWin(mode, lvl.level, maxCap, onWin);
         } else {
           triggerWrong(mode.id, card, els.feedback, `Itu ${opt.label}. Yuk coba pilih lagi ya!`, `Itu ${opt.label}. Ayo coba cari lagi ya.`);
         }
@@ -475,7 +567,7 @@ window.GameEngine = (() => {
     els.workspace.appendChild(grid);
   }
 
-  function renderHitungBenda(mode, lvl, total, els, onWin) {
+  function renderHitungBenda(mode, lvl, maxCap, els, onWin) {
     let tapped = 0;
     const count = Number(lvl.count) || 3;
     for (let i = 0; i < count; i++) {
@@ -502,7 +594,7 @@ window.GameEngine = (() => {
           card.style.background = "#22c55e";
           els.feedback.textContent = `Pintar! Jumlahnya ada ${num}! 🎉`;
           window.AudioManager.playCorrect();
-          triggerWin(mode, lvl.level, total, onWin);
+          triggerWin(mode, lvl.level, maxCap, onWin);
         } else {
           triggerWrong(mode.id, card, els.feedback, "Belum tepat, yuk hitung lagi pelan-pelan!", "Belum tepat, ayo hitung lagi pelan-pelan ya.");
         }
@@ -512,7 +604,7 @@ window.GameEngine = (() => {
     els.workspace.appendChild(grid);
   }
 
-  function renderLanjutkanPola(mode, lvl, total, els, onWin) {
+  function renderLanjutkanPola(mode, lvl, maxCap, els, onWin) {
     const row = document.createElement("div");
     row.className = "pattern-row";
     (lvl.sequence || []).forEach((item) => {
@@ -542,7 +634,7 @@ window.GameEngine = (() => {
           card.style.background = "#dcfce7";
           els.feedback.textContent = `Hebat! Polanya dilanjutkan dengan ${opt.label}! 🎉`;
           window.AudioManager.playCorrect();
-          triggerWin(mode, lvl.level, total, onWin);
+          triggerWin(mode, lvl.level, maxCap, onWin);
         } else {
           triggerWrong(mode.id, card, els.feedback, "Coba lihat urutan gambarnya lagi ya!", "Hampir benar. Lihat urutan gambarnya lagi ya.");
         }
@@ -552,7 +644,7 @@ window.GameEngine = (() => {
     els.workspace.appendChild(grid);
   }
 
-  function renderMemoryMatch(mode, lvl, total, els, onWin) {
+  function renderMemoryMatch(mode, lvl, maxCap, els, onWin) {
     els.visual.innerHTML = `<div style="font-size:20px; font-weight:bold;">🃏 Ketuk 2 kartu untuk mencari gambar yang sama!</div>`;
     const deck = [];
     (lvl.pairs || []).forEach((p) => {
@@ -592,7 +684,7 @@ window.GameEngine = (() => {
             flipped = [];
             lockBoard = false;
             if (matchedPairs === (lvl.pairs || []).length) {
-              triggerWin(mode, lvl.level, total, onWin);
+              triggerWin(mode, lvl.level, maxCap, onWin);
             }
           } else {
             recordMistake(mode.id);
@@ -614,7 +706,7 @@ window.GameEngine = (() => {
     els.workspace.appendChild(grid);
   }
 
-  function startLevel(mode, levelIndex, els, onWin) {
+  function startLevel(mode, levelIndex, targetTotalLevels, els, onWin) {
     const levels = getModeLevels(mode);
     const lvl = levels[levelIndex];
     const levelNum = lvl.level || levelIndex + 1;
@@ -622,18 +714,20 @@ window.GameEngine = (() => {
     currentLevelData = lvl;
     isTransitioning = false;
 
+    const maxCap = Math.min(MAX_LEVELS, Math.max(levels.length, Number(targetTotalLevels) || 30));
+
     els.badge.textContent = `${mode.title} • Level ${levelNum}`;
     els.instruction.textContent = lvl.instruction || "Ayo bermain!";
     els.visual.innerHTML = "";
     els.workspace.innerHTML = "";
     els.feedback.textContent = "";
 
-    if (mode.id === "coding-mobil") renderCodingMobil(mode, lvl, levels.length, els, onWin);
-    else if (mode.id === "sambung-huruf") renderSambungHuruf(mode, lvl, levels.length, els, onWin);
-    else if (mode.id === "hitung-benda") renderHitungBenda(mode, lvl, levels.length, els, onWin);
-    else if (mode.id === "lanjutkan-pola") renderLanjutkanPola(mode, lvl, levels.length, els, onWin);
-    else if (mode.id === "memory-match") renderMemoryMatch(mode, lvl, levels.length, els, onWin);
-    else renderChoiceMode(mode, lvl, levels.length, els, onWin);
+    if (mode.id === "coding-mobil") renderCodingMobil(mode, lvl, maxCap, els, onWin);
+    else if (mode.id === "sambung-huruf") renderSambungHuruf(mode, lvl, maxCap, els, onWin);
+    else if (mode.id === "hitung-benda") renderHitungBenda(mode, lvl, maxCap, els, onWin);
+    else if (mode.id === "lanjutkan-pola") renderLanjutkanPola(mode, lvl, maxCap, els, onWin);
+    else if (mode.id === "memory-match") renderMemoryMatch(mode, lvl, maxCap, els, onWin);
+    else renderChoiceMode(mode, lvl, maxCap, els, onWin);
 
     window.AudioManager.playVoice("", lvl.voiceText || lvl.instruction);
   }
@@ -645,8 +739,14 @@ window.GameEngine = (() => {
   }
 
   return {
+    MAX_LEVELS,
+    getDailyStats,
+    addDailySeconds,
+    getModeStat,
     getModeLevels,
     setCustomLevels,
+    appendCustomLevels,
+    generateCarBatch,
     resetProgress,
     getStatsSummary,
     renderModes,
